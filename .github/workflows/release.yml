@@ -1,0 +1,107 @@
+name: Release Arca CLI & Runtime
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v0.2027.01)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-matrix:
+    name: Package (${{ matrix.label }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: darwin-arm64
+            os: macos-latest
+            target: aarch64-apple-darwin
+          - label: linux-x86_64
+            os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+          - label: linux-aarch64
+            os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+
+    steps:
+      - name: Resolve tag
+        id: meta
+        shell: bash
+        run: |
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout project-arca
+        uses: actions/checkout@v4
+
+      - name: Checkout arca
+        uses: actions/checkout@v4
+        with:
+          repository: ProjectArca/arca
+          path: arca
+
+      - name: Install Rust target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Build release arca-cli
+        working-directory: arca
+        run: cargo build --release -p arca-cli --target ${{ matrix.target }}
+
+      - name: Package tar.gz archive
+        shell: bash
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          LABEL="${{ matrix.label }}"
+          STAGE="dist/arca-${TAG}-${LABEL}"
+          mkdir -p "${STAGE}/bin" dist
+          cp "arca/target/${{ matrix.target }}/release/arca-cli" "${STAGE}/bin/arca"
+          chmod +x "${STAGE}/bin/arca"
+          cp -R arca/library "${STAGE}/library"
+          cp arca/LICENSE arca/README.md "${STAGE}/"
+          "${STAGE}/bin/arca" version || true
+          tar -C dist -czf "dist/arca-${TAG}-${LABEL}.tar.gz" "arca-${TAG}-${LABEL}"
+          rm -rf "${STAGE}"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.label }}
+          path: dist/arca-*.tar.gz
+          if-no-files-found: error
+
+  publish:
+    needs: build-matrix
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download release tarballs
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Compute SHA256SUMS
+        shell: bash
+        run: |
+          cd release-assets
+          sha256sum arca-*.tar.gz | sort -k2 > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
+          name: "Arca ${{ github.event.inputs.tag || github.ref_name }}"
+          files: |
+            release-assets/arca-*.tar.gz
+            release-assets/SHA256SUMS.txt

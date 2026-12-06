@@ -1,0 +1,72 @@
+name: Arca Cross-Platform CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  verify:
+    name: Build & Verify (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ macos-latest, ubuntu-latest ]
+
+    steps:
+      - name: Checkout project-arca workspace
+        uses: actions/checkout@v4
+
+      - name: Checkout arca compiler & core
+        uses: actions/checkout@v4
+        with:
+          repository: ProjectArca/arca
+          path: arca
+
+      - name: Checkout showcases
+        uses: actions/checkout@v4
+        with:
+          repository: ProjectArca/showcases
+          path: showcases
+
+      - name: Checkout official ecosystem libs
+        shell: bash
+        run: |
+          mkdir -p libs
+          for lib in arca-web arca-sqlite arca-crypto arca-cli-kit arca-desk arca-native arca-pg arca-redis arca-validate arca-cbor arca-mqtt arca-serial arca-hw arca-modbus arca-hal; do
+            git clone --depth 1 "https://github.com/ProjectArca/${lib}.git" "libs/${lib}"
+          done
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Zig & Linux dependencies
+        uses: goto-bus-stop/setup-zig@v2
+        with:
+          version: 0.17.1
+
+      - name: Install Linux runtime tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y sqlite3 libssl-dev libpq-dev curl python3
+
+      - name: Build arca-cli (debug & release)
+        working-directory: arca
+        run: |
+          cargo build -p arca-cli
+          cargo build --release -p arca-cli
+
+      - name: Run Architecture & Modularity Gate
+        run: ./scripts/check_arch.sh
+
+      - name: Run Security & Hardening Gate
+        run: ./scripts/check_sec.sh
+
+      - name: Run All Showcase E2E Suites
+        run: ./showcases/tests/run_all.sh
+
+      - name: Run ASan+UBSan Parser/JSON/HTTP Fuzzers
+        run: ./arca/tests/fuzz/run_fuzz.sh 3
