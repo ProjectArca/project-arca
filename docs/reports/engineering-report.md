@@ -118,12 +118,12 @@
   - **Compute/Crypto:** SHA-256 **76 ms** (menempel batas OpenSSL hw-SHA ~72–75; Bun 73, Go 72, Rust sha2-pure 491) · Primes **7 ms** (Go 4, Rust 5, Bun 7).
   - **Footprint:** binary **77 KB** (terkecil; Rust 1,698 KB, Go 5,414 KB, Bun 60,768 KB) · cold build **1.0 s** (Go 13.7 s, Rust 35.2 s) · warm 742 ms · cold start **8.2 ms** (semua runtime kini single/double-digit ms).
 - **Koreksi toolchain yang di-land:** `arca build`/`bench` default `-O3` (flag `-O<level>` tersedia), `run`/`test` tetap `-O0` untuk iterasi cepat; cache runtime per-level optimasi; `ARCA_CACHE_DIR` untuk build hermetik. **Seluruh 19 crate, korpus bahasa 29 program (kini dikompilasi `-O3`), oracle differential, dan 8 tahap E2E lulus di atas backend teroptimasi** (`./scripts/check_arch.sh` + `./showcases/tests/run_all.sh` PASS).
-- Rincian lengkap, tabel lama-vs-koreksi, dan analisis trade-off: [`docs/BENCHMARK_REPORT.md`](./BENCHMARK_REPORT.md).
+- Rincian lengkap, tabel lama-vs-koreksi, dan analisis trade-off: [`docs/reports/benchmark-report.md`](./benchmark-report.md).
 
 ---
 
 ### L. CR-2027.01-01 Verification (Language Ergonomics Upgrade & Spec Alignment)
-- **SPEC-01 (`CR-01`):** Sinkronisasi [`docs/LANGUAGE_GUIDE.md`](./LANGUAGE_GUIDE.md) dan [`docs/llms.txt`](./llms.txt) dengan perilaku compiler aktual (`.` untuk akses varian enum & method, gaya kanonik `let mut` dan tanpa `;`, `T ! E` + `?` + `fail()` sebagai satu-satunya mekanisme error handling resmi).
+- **SPEC-01 (`CR-01`):** Sinkronisasi [`docs/guides/language-guide.md`](../guides/language-guide.md) dan [`docs/llms.txt`](../llms.txt) dengan perilaku compiler aktual (`.` untuk akses varian enum & method, gaya kanonik `let mut` dan tanpa `;`, `T ! E` + `?` + `fail()` sebagai satu-satunya mekanisme error handling resmi).
 - **LANG-05 (`CR-02`):** Dukungan `fn main() -> i32 ! string` dan `fn main() -> void ! string` (wrapper C mencetak `ERROR: <err>` ke `stderr` dan exit `1` saat gagal), serta operator compound assignment `+=`, `-=`, `*=`, `/=` (numerik & konkatenasi `string`). Terverifikasi di `23_compound_assign.arca`, `24_main_error_union.arca`, dan `cli_integration.rs` + `cr_ergonomics_test.rs`.
 - **LANG-06 (`CR-03`):**
   - Destructuring payload varian enum pada `match` (`enum Status { Ok, Err(i32) }` -> `Status.Err(code) => code`) dengan representasi struct bertag `{ tag, i, f, s }` di AIR/C backend dan validasi tipe payload di `arca-typechecker` (`25_enum_payload.arca` PASS di native & `arca-air-eval`).
@@ -192,7 +192,7 @@
   - 6 trait `--no-std` (`DigitalOutput`, `DigitalInput`, `I2c`, `Spi`, `Uart`, `Delay`) + driver integer murni SHT31 & BME280 (`src/sensors.arca`) — lolos `arca build --no-std --emit-c` (0 `arca_runtime.h`, 0 `malloc`, `0 extern fn`), dikompilasi `zig cc -ffreestanding -O2`, dan dieksekusi di `./libs/arca-hal/tests/run_hal_e2e.sh`: **PASS**.
 
 ### R. CR-2027.02-SEC-01 Verification (`SEC-01` .. `SEC-06` — Audit Keamanan & Hardening)
-- Laporan temuan lengkap, PoC sebelum/sesudah, dan klasifikasi CWE/CVSS v3.1 terdokumentasi di [`docs/SECURITY_AUDIT.md`](./SECURITY_AUDIT.md) dan [`SECURITY.md`](../SECURITY.md).
+- Laporan temuan lengkap, PoC sebelum/sesudah, dan klasifikasi CWE/CVSS v3.1 terdokumentasi di [`docs/reports/security-audit.md`](./security-audit.md) dan [`SECURITY.md`](../../SECURITY.md).
 - **14 temuan kerentanan nyata** ditutup (termasuk ASan OOB read `\u` JSON, stack disclosure `urldecode(%ZZ)`, stack overflow parser `256`-depth guard, fuzzer-discovered generic loop DoS `CWE-835`, `--embed-dir` C injection, binary `-fstack-protector-strong`/`-fPIE`/`-D_FORTIFY_SOURCE=2`, `git --` + `arca.lock` SHA verification, HTTP header 16 KB off-by-one/smuggling/CRLF/SSRF, `ArcaKV` 1 MiB cap, `LumbungS3` multipart traversal, `constant_time_eq`/`CRYPTO_memcmp` + JWT `alg:HS256`/`exp`, strict SQL ident, dan Desktop IPC `JSON.parse`).
 - **Fuzzing (`./arca/tests/fuzz/run_fuzz.sh 10`):** `fuzz_json_parser` (`6,689,309` iters), `fuzz_http_parser` (`2,342,393` iters), `fuzz_lexer_parser` (`1,893,160` iters) — **0 crash**.
 - **Regresi Penuh Pasca-Hardening:** `./scripts/check_arch.sh` (**PASS 100%**), `./scripts/check_sec.sh` (**PASS 100%**), `./showcases/tests/run_all.sh` (**10/10 PASS**), dan seluruh **12 E2E test `libs/*`** **PASS 100%**.

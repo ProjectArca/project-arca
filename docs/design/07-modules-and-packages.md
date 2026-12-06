@@ -73,4 +73,4 @@ Saat `arca build` / `arca check` / `arca run` berjalan:
 - Loader modul & resolusi manifest multi-OS: `arca/crates/arca-modules/src/{loader,manifest}.rs`
 - Security-hardened fetcher & `arca.lock` verification: `arca/crates/arca-cli/src/deps.rs`
 - Object/binary content cache & auto-trim: `arca/crates/arca-cli/src/{toolchain,toolchain_exec}.rs`
-- Panduan pengguna: [`../MODULES_AND_IMPORTS.md`](../MODULES_AND_IMPORTS.md)
+- Panduan pengguna: [`../guides/modules-and-imports.md`](../guides/modules-and-imports.md)

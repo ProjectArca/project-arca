@@ -1,4 +1,6 @@
-# Arca Master Development Plan (`v0.2026.12`)
+# [Archived] Arca Master Development Plan (`v0.2026.12`)
+
+> **Catatan Arsip:** Seluruh target Fase 1–5 di dokumen ini (Cranelift fast dev backend, Linux/Windows `arca-desk`, `arca pkg` Git fetcher, dan dogfooding `LumbungS3`/`ForgeADE`) sudah **selesai dan terverifikasi**. Lihat [`roadmap.md`](./roadmap.md) untuk roadmap dan rencana aktif `v0.2027+`.
 
 ## 1. Visi & Prinsip Inti
 **Arca** adalah bahasa pemrograman *systems-to-web* dengan performa native tanpa Garbage Collector, Zero-Cost C FFI, serta ergonomi ala TypeScript dan Go.

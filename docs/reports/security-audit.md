@@ -2,7 +2,7 @@
 
 **Audit Scope:** Core Compiler (`arca/crates/`), Standard Library & C Runtime (`arca/library/`), Official Ecosystem Libraries (`libs/*`), dan Pure-Arca Production Showcases (`showcases/examples/`).  
 **Status:** **REMEDIATED & VERIFIED (`./scripts/check_sec.sh` + `./scripts/check_arch.sh` + Fuzzing PASS)**  
-**Security Policy:** [`SECURITY.md`](../SECURITY.md)
+**Security Policy:** [`SECURITY.md`](../../SECURITY.md)
 
 ---
 

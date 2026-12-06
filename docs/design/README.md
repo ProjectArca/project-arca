@@ -1,6 +1,6 @@
 # Arca Design Architecture & Decision Records (`docs/design/`)
 
-Direktori ini adalah **Architectural Decision Record (ADR) & Language Design Specification** resmi untuk **ProjectArca**. Jika [`LANGUAGE_GUIDE.md`](../LANGUAGE_GUIDE.md) menjelaskan *apa* sintaks Arca dan [`REPORT.md`](../REPORT.md) mencatat *bukti verifikasi*, maka `docs/design/` mendokumentasikan ***mengapa*** Arca dirancang seperti sekarang, ***invariants*** apa yang dijaga, serta *trade-off* yang tidak boleh dilanggar oleh kontributor manusia maupun AI Agent.
+Direktori ini adalah **Architectural Decision Record (ADR) & Language Design Specification** resmi untuk **ProjectArca**. Jika [`language-guide.md`](../guides/language-guide.md) menjelaskan *apa* sintaks Arca dan [`engineering-report.md`](../reports/engineering-report.md) mencatat *bukti verifikasi*, maka `docs/design/` mendokumentasikan ***mengapa*** Arca dirancang seperti sekarang, ***invariants*** apa yang dijaga, serta *trade-off* yang tidak boleh dilanggar oleh kontributor manusia maupun AI Agent.
 
 ---
 
@@ -30,7 +30,7 @@ Arca menolak proliferasi fitur yang saling tumpang-tindih. Untuk setiap kelas ma
 | `09` | [`09-concurrency-and-io.md`](./09-concurrency-and-io.md) | `spawn`, `kqueue`/`epoll`, `SO_REUSEPORT` multi-core, model IoT & HAL | Mixed (`v0.2026.13` / Planned) |
 | `10` | [`10-security-model.md`](./10-security-model.md) | Threat model, hardening binary, limits parser/HTTP, `constant_time_eq`, fuzz | Implemented (`v0.2026.13`) |
 
-> Lihat [`../ROADMAP.md`](../ROADMAP.md) dan [`../PLAN.md`](../PLAN.md) untuk jadwal rilis, milestone yang sudah selesai, serta rencana pengembangan `v0.2027+`.
+> Lihat [`roadmap.md`](../planning/roadmap.md) dan [`archive-plan-v0.2026.md`](../planning/archive-plan-v0.2026.md) untuk jadwal rilis, milestone yang sudah selesai, serta rencana pengembangan `v0.2027+`.
 
 ---
 

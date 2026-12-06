@@ -1,6 +1,6 @@
 # Arca Language Roadmap & Engineering Plan (`v0.2026` – `v0.2027+`)
 
-Dokumen ini menyatukan status milestone yang sudah selesai, capaian arsitektur saat ini (`v0.2026.13`), dan rencana pengembangan (*roadmap & implementation plan*) ke depan, terhubung langsung dengan keputusan desain di [`design/`](./design/README.md) serta Change Request di [`change_requests/`](./change_requests/README.md).
+Dokumen ini menyatukan status milestone yang sudah selesai, capaian arsitektur saat ini (`v0.2026.13`), dan rencana pengembangan (*roadmap & implementation plan*) ke depan, terhubung langsung dengan keputusan desain di [`design/`](../design/README.md) serta Change Request di [`change_requests/`](./change_requests/README.md).
 
 ---
 
@@ -21,20 +21,20 @@ Dokumen ini menyatukan status milestone yang sudah selesai, capaian arsitektur s
 ## 2. Roadmap Horizon Berikutnya (`v0.2027+`)
 
 ### Horizon A — Compiler & Language Completeness (`In Progress` -> `Planned / RFC`)
-1. **Cranelift Full Parity & Fast Dev Engine ([`08-compiler-pipeline.md`](./design/08-compiler-pipeline.md)):**
+1. **Cranelift Full Parity & Fast Dev Engine ([`08-compiler-pipeline.md`](../design/08-compiler-pipeline.md)):**
    - Memperluas `cranelift_lower.rs` agar mendukung Error Union `ArcaEU_*`, payload enum, `defer`, dan paket FFI `[c_sources]`, sehingga `arca run` dapat mengeksekusi proyek penuh tanpa compiler C dalam `< 150 ms`.
-2. **User-Defined Parametric Generics ([`03-type-system.md`](./design/03-type-system.md)):**
+2. **User-Defined Parametric Generics ([`03-type-system.md`](../design/03-type-system.md)):**
    - RFC formal untuk monomorfisasi eksplisit `fn<T>` dan `struct Box<T>` + `Vec<T>` / `Map<K, V>` di `std/collections` tanpa kotak alokasi heap tersembunyi.
 3. **Diagnostic & LSP Polish:**
    - Code actions otomatis pada `arca-lsp` (mis. auto-import simbol `std/*` dan quick-fix tambah `mut` pada `E0213`).
 
 ### Horizon B — Concurrency, Runtime & Package Ecosystem (`Planned / RFC`)
-1. **Work-Stealing N:M Task Runtime ([`09-concurrency-and-io.md`](./design/09-concurrency-and-io.md)):**
+1. **Work-Stealing N:M Task Runtime ([`09-concurrency-and-io.md`](../design/09-concurrency-and-io.md)):**
    - Mematangkan runtime `std/async` / task scheduler terintegrasi dengan `kqueue`/`epoll` timer untuk workload non-HTTP yang membutuhkan ribuan coroutine ringan di atas `spawn`.
 2. **Linux/Windows CI & Release Matrix:**
    - Memperluas eksekusi `run_all.sh` dan `run_hw_e2e.sh` pada runner Linux `aarch64`/`x86_64` native selain cross-compile `zig cc`.
 3. **Package Registry & Signed Releases (`arca-pkg`):**
-   - Mendukung checksum arsip tarbal/release dan signing metadata di samping Git tag pinning (`arca.lock`) di [`07-modules-and-packages.md`](./design/07-modules-and-packages.md).
+   - Mendukung checksum arsip tarbal/release dan signing metadata di samping Git tag pinning (`arca.lock`) di [`07-modules-and-packages.md`](../design/07-modules-and-packages.md).
 
 ### Horizon C — Embedded & Production Workload Targets
 1. **Direct MCU Target Profiles (`--no-std` + Cortex-M / RISC-V):**
@@ -47,8 +47,8 @@ Dokumen ini menyatukan status milestone yang sudah selesai, capaian arsitektur s
 ## 3. Aturan Eksekusi Plan untuk Kontributor & AI Agent
 
 Setiap item roadmap baru **wajib** mengikuti alur:
-1. Tulis atau perbarui RFC di [`design/`](./design/README.md) dan pastikan tidak melanggar *invariants* (`01`–`10`).
-2. Buat Change Request konkret di `docs/change_requests/` lalu catat ke [`KANBAN.md`](./KANBAN.md) & `.forge/board_tasks.json`.
+1. Tulis atau perbarui RFC di [`design/`](../design/README.md) dan pastikan tidak melanggar *invariants* (`01`–`10`).
+2. Buat Change Request konkret di `docs/change_requests/` lalu catat ke [`kanban.md`](./kanban.md) & `.forge/board_tasks.json`.
 3. Implementasikan dengan **`0` stubs/mocks**, **`<= 400` baris/file**, dan **`0 extern fn` di kode aplikasi/test**.
 4. Validasi wajib sebelum merge:
    - `./scripts/check_arch.sh`

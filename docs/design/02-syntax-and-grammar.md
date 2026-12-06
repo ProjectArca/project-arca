@@ -80,4 +80,4 @@ AssignStmt     := Ident ( "=" | "+=" | "-=" | "*=" | "/=" ) Expr ;
 - Lexer & template tokenization: `arca/crates/arca-lexer/src/`
 - Recursive descent + Pratt parser & depth guard: `arca/crates/arca-parser/src/parser/{mod,expr,stmt,types,prefix}.rs`
 - Formatter kanonik 4-spasi: `arca/crates/arca-fmt/src/`
-- Panduan sintaks ringkas AI: [`../LANGUAGE_GUIDE.md`](../LANGUAGE_GUIDE.md) & [`../llms.txt`](../llms.txt)
+- Panduan sintaks ringkas AI: [`../guides/language-guide.md`](../guides/language-guide.md) & [`../llms.txt`](../llms.txt)

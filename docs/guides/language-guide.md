@@ -1,4 +1,4 @@
-# Arca Language & Syntax Reference (`v0.2026.12`)
+# Arca Language & Syntax Reference (`v0.2026.13`)
 
 Arca menggabungkan ergonomi ala **TypeScript & Go** dengan kompilasi statis ke **C / Native / WASM** tanpa Garbage Collector.
 Dokumen ini selaras 100% dengan perilaku compiler yang terverifikasi (`arca check --json` pada setiap contoh) dan dengan output `arca fmt`.

@@ -2,7 +2,7 @@
 
 - **Status:** `Implemented (v0.2026.13)`
 - **Version:** `0.2026.13`
-- **Related Docs & Scripts:** [`../SECURITY_AUDIT.md`](../SECURITY_AUDIT.md), [`../../SECURITY.md`](../../SECURITY.md), [`../../scripts/check_sec.sh`](../../scripts/check_sec.sh), `arca/tests/fuzz/`
+- **Related Docs & Scripts:** [`../reports/security-audit.md`](../reports/security-audit.md), [`../../SECURITY.md`](../../SECURITY.md), [`../../scripts/check_sec.sh`](../../scripts/check_sec.sh), `arca/tests/fuzz/`
 
 ---
 
@@ -56,6 +56,6 @@ Security model Arca dibangun atas prinsip **"Secure by Default at the Root"**: m
 ---
 
 ## Implementation Notes & References
-- Daftar 14 CVE/CWE & PoC lengkap: [`../SECURITY_AUDIT.md`](../SECURITY_AUDIT.md)
+- Daftar 14 CVE/CWE & PoC lengkap: [`../reports/security-audit.md`](../reports/security-audit.md)
 - Skrip gate otomatis: [`../../scripts/check_sec.sh`](../../scripts/check_sec.sh) & [`../../showcases/tests/run_security_tests.sh`](../../showcases/tests/run_security_tests.sh)
 - Harnesses fuzzing: `arca/tests/fuzz/{fuzz_json_parser,fuzz_http_parser,fuzz_lexer_parser}.c` & `run_fuzz.sh`

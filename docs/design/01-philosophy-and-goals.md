@@ -2,7 +2,7 @@
 
 - **Status:** `Implemented (v0.2026.13)`
 - **Version:** `0.2026.13`
-- **Related Docs & Crates:** [`../GOALS.md`](../GOALS.md), [`../BENCHMARK_REPORT.md`](../BENCHMARK_REPORT.md), `arca/crates/`
+- **Related Docs & Crates:** [`../planning/goals.md`](../planning/goals.md), [`../reports/benchmark-report.md`](../reports/benchmark-report.md), `arca/crates/`
 
 ---
 
@@ -61,6 +61,6 @@ Arca **secara sadar TIDAK bertujuan** mendukung:
 ---
 
 ## Implementation Notes & References
-- Target performa & komparasi jujur: [`../BENCHMARK_REPORT.md`](../BENCHMARK_REPORT.md).
+- Target performa & komparasi jujur: [`../reports/benchmark-report.md`](../reports/benchmark-report.md).
 - Penegakan arsitektur otomatis: [`../../scripts/check_arch.sh`](../../scripts/check_arch.sh) & [`../../scripts/check_sec.sh`](../../scripts/check_sec.sh).
 - Contoh aplikasi dogfooding `0 extern fn`: `showcases/examples/{lumbung-s3, my-ai-router, arca-kv, arca-edge, oris-vector-db, forge-ade-proto}`.
