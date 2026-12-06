@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Arca — Zero-GC Systems-to-Web Language (v0.2027)</title>
+  <style>
+    :root {
+      --bg: #0c1016; --card: #141b24; --line: #243040; --fg: #e6edf5;
+      --muted: #93a4b8; --accent: #38bdf8; --good: #34d399;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: var(--sans); background: var(--bg); color: var(--fg); line-height: 1.6; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { max-width: 1020px; margin: 0 auto; padding: 24px 20px 64px; }
+    nav { display: flex; justify-content: space-between; align-items: center; gap: 16px; border-bottom: 1px solid var(--line); padding-bottom: 14px; }
+    nav .links { display: flex; flex-wrap: wrap; gap: 16px; font-size: 0.95rem; }
+    .hero { padding: 44px 0 28px; }
+    h1 { font-size: clamp(2rem, 4vw, 3rem); line-height: 1.15; margin: 0 0 12px; }
+    .lead { color: var(--muted); font-size: 1.12rem; max-width: 720px; margin: 0 0 24px; }
+    .install-box {
+      background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+      padding: 14px 18px; font-family: var(--mono); font-size: 0.92rem; overflow-x: auto;
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-top: 24px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
+    .card h3 { margin: 0 0 8px; font-size: 1.05rem; color: var(--accent); }
+    pre {
+      background: #090c10; border: 1px solid var(--line); border-radius: 8px;
+      padding: 14px; overflow-x: auto; font-family: var(--mono); font-size: 0.86rem; margin: 10px 0 0;
+    }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.94rem; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+    th { color: var(--muted); font-weight: 600; }
+    .win { color: var(--good); font-weight: 700; }
+    section { margin-top: 44px; }
+    h2 { font-size: 1.45rem; margin: 0 0 10px; }
+    footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav>
+      <strong>Arca <span style="color:var(--muted)">v0.2027</span></strong>
+      <div class="links">
+        <a href="../guides/language-guide.md">Language Guide</a>
+        <a href="../design/README.md">Design Docs (ADR)</a>
+        <a href="../planning/roadmap.md">Roadmap</a>
+        <a href="../reports/benchmark-report.md">Benchmarks</a>
+        <a href="../../SECURITY.md">Security</a>
+      </div>
+    </nav>
+
+    <header class="hero">
+      <h1>Go &amp; TypeScript ergonomics.<br/>Native C speed. Zero GC pauses.</h1>
+      <p class="lead">
+        Arca compiles typed application code with zero Garbage Collector, Per-Request Arena memory,
+        explicit <code>T ! E</code> error unions, Zero-Cost C FFI (<code>0 extern fn</code> in app code),
+        and tiny hardened native binaries.
+      </p>
+      <div class="install-box">curl -fsSL https://raw.githubusercontent.com/ProjectArca/project-arca/main/scripts/install.sh | sh</div>
+    </header>
+
+    <section>
+      <h2>60-Second Quick Start</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>1. Scaffold &amp; Run</h3>
+          <pre>arca init hello-arca
+cd hello-arca
+arca check --json src/main.arca
+arca run src/main.arca
+arca build src/main.arca</pre>
+        </div>
+        <div class="card">
+          <h3>2. Core Pillars</h3>
+          <p style="margin:0;color:var(--muted)">
+            • <strong>No GC:</strong> Per-Request Arena + FrameArena (ARM NEON).<br/>
+            • <strong>Safety:</strong> <code>let mut</code> enforced (<code>E0213</code>), exhaustive <code>match</code> (<code>E0214</code>), stack canaries &amp; PIE.<br/>
+            • <strong>Polyglot Targets:</strong> C (<code>-O3</code>), Cranelift, WASM, and bare-metal <code>--no-std</code>.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Honest Benchmarks (macOS arm64, release builds)</h2>
+      <p style="color:var(--muted);margin:0 0 8px">
+        Interleaved keep-alive median across 3 rounds (<a href="../reports/benchmark-report.md">benchmark-report.md</a>).
+      </p>
+      <div class="card" style="overflow-x:auto">
+        <table>
+          <thead>
+            <tr><th>Runtime</th><th>HTTP c=10</th><th>HTTP c=50</th><th>p99 @c50</th><th>Peak RSS</th><th>Warm Build</th><th>Binary</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>Arca (<code>0.2026.13</code>)</strong></td><td class="win">90.7k RPS</td><td>62.4k RPS</td><td>1.68 ms</td><td class="win">4.8 MB</td><td class="win">162 ms</td><td class="win">80 KB</td></tr>
+            <tr><td>Bun (<code>1.4.2</code>)</td><td>63.8k RPS</td><td>61.9k RPS</td><td>1.63 ms</td><td>45.6 MB</td><td>260 ms</td><td>60,768 KB</td></tr>
+            <tr><td>Go (<code>1.27.1</code>)</td><td>49.1k RPS</td><td>71.3k RPS</td><td>3.56 ms</td><td>20.2 MB</td><td>295 ms</td><td>5,414 KB</td></tr>
+            <tr><td>Rust (<code>axum 0.7</code>)</td><td>74.2k RPS</td><td class="win">99.3k RPS</td><td class="win">0.95 ms</td><td>6.4 MB</td><td>2,842 ms</td><td>1,698 KB</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <h2>Real-World Pure Arca Code (<code>0 extern fn</code>)</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>Multi-Core HTTP API (<code>arca-web</code>)</h3>
+          <pre>import { App } from "arca-web"
+import { Context } from "arca-web/context"
+
+fn handle_health(ctx: Context) -> i32 {
+    ctx.reply_json(200, `{"status":"ok","ms":${ctx.start_ms}}`)
+}
+
+fn main() -> i32 ! string {
+    let app = App.bind(8080)?
+    app.get_fn("/health", handle_health)
+    app.serve()
+}</pre>
+        </div>
+        <div class="card">
+          <h3>Industrial IoT Gateway (<code>ArcaEdge</code>)</h3>
+          <pre>import { ModbusTcp } from "arca-modbus"
+import { MqttClient } from "arca-mqtt"
+import { Database } from "arca-sqlite"
+
+// Poll PLC registers, buffer offline in SQLite WAL,
+// and auto-flush RFC 8949 CBOR payloads to MQTT QoS 1.
+// Zero extern fn in application code.</pre>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <strong>ProjectArca</strong> — <a href="../design/README.md">Language Design Architecture</a> ·
+      <a href="../guides/language-guide.md">Syntax Reference</a> ·
+      <a href="../reports/security-audit.md">Security Audit (14 CVEs Fixed)</a> ·
+      <a href="../../SECURITY.md">Security Policy</a>
+    </footer>
+  </div>
+</body>
+</html>

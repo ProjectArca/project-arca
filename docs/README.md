@@ -14,9 +14,10 @@ docs/
 
 ---
 
-## 1. Memulai & Referensi Sintaks (`guides/` + AI)
+## 1. Memulai & Referensi Sintaks (`guides/` + `site/` + AI)
 | Dokumen | Deskripsi |
 | :--- | :--- |
+| [site/index.html](./site/index.html) | Landing page statis ProjectArca (Quick Start, one-line `install.sh`, benchmark jujur, & showcases). |
 | [llms.txt](./llms.txt) | Referensi padat 1-halaman untuk AI Agent & manusia: sintaks kanonik, stdlib, `libs/*`, anti-hallucination checklist. |
 | [guides/README.md](./guides/README.md) | Indeks panduan pengembang Arca. |
 | [guides/language-guide.md](./guides/language-guide.md) | Panduan lengkap bahasa: tipe data, `let mut`, `struct`/`extend`, `enum`/`match`, `T ! E`, `interface`, concurrency & FFI. |

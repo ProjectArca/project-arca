@@ -27,7 +27,7 @@ Di [`libs/arca-web/csrc/http_multicore.c`](../../libs/arca-web/csrc/http_multico
    TLS Per-Req Arena    TLS Per-Req Arena     TLS Per-Req Arena
    Radix Router fn      Radix Router fn       Radix Router fn
 ```
-- Setiap thread worker membuka listener socket `SO_REUSEPORT` + `O_NONBLOCK` + `TCP_NODELAY` dan event loop `kqueue` (macOS/BSD) sendiri (`ARCA_WEB_WORKERS`, default `min(ncpu, 8)`).
+- Setiap thread worker membuka listener socket `SO_REUSEPORT` + `O_NONBLOCK` + `TCP_NODELAY` dan event loop non-blocking sendiri lewat abstraksi portabel [`web_poll.h`](../../libs/arca-web/csrc/web_poll.h): `kqueue` pada macOS/BSD dan `epoll` (`epoll_create1` / `EPOLLRDHUP`) pada Linux (`ARCA_WEB_WORKERS`, default `min(ncpu, 8)`).
 - **Zero Lock Contention:** Kernel membagi koneksi masuk antar-worker secara langsung; setiap thread punya `arca_request_arena` TLS dan buffer baca `_Thread_local` sendiri.
 - **Lazy Scale-Up (`served_first`):** Worker tambahan baru dibuat setelah worker utama melayani respons pertama agar *cold start* biner tetap ultra-cepat (`6.96 ms`).
 - **Timed Polling (`App.next_timeout(timeout_ms)`):** Untuk aplikasi gateway single-loop seperti `arca-edge`, `arca_web_next_request_timeout` memblokir di `kevent` maksimal `timeout_ms` lalu mengembalikan kontrol agar loop aplikasi bisa melakukan polling sensor Modbus & flush SQLite WAL -> MQTT secara deterministik.
