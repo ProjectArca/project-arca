@@ -12,7 +12,7 @@ Perbandingan langsung **Bun vs. Go vs. Rust vs. Arca** pada 4 kategori beban ker
 - **Bun:** `1.4.2` (`Bun.serve`, `bun:sqlite`, `Bun.CryptoHasher`, `bun build --compile`)
 - **Go:** `go1.27.1 darwin/arm64` (`go build -ldflags="-s -w"`, `net/http`, `mattn/go-sqlite3`, `crypto/sha256`)
 - **Rust:** `rustc 1.100.1 (20ddd0171 2026-11-25)` (`cargo build --release`, `axum 0.7` + `tokio` full, `rusqlite 0.32` bundled, `sha2 0.10`)
-- **Arca:** `arca compiler version 0.2026.12 (darwin/arm64)` — backend C `zig 0.17.1`, flag `-O3` (default `arca build`), `libs/arca-web`, `libs/arca-sqlite`, `libs/arca-crypto`, `0 extern fn`
+- **Arca:** `arca compiler version 0.2026.12 (darwin/arm64)` (`v0.2027.02` Track 2) — backend C `zig 0.17.1`, flag `-O3` (default `arca build`), `libs/arca-web` multi-core `SO_REUSEPORT`, `libs/arca-sqlite`, `libs/arca-crypto`, `0 extern fn`
 - `cc` = Apple clang 14.0.3 (dipakai untuk membangun alat ukur, bukan peserta)
 
 ## 2. Cara Reproduksi
@@ -38,16 +38,15 @@ Endpoint identik: `GET /json`, `GET /users/:id`, `POST /echo`. Load: warm-up 3.0
 
 | Runtime | c=10 (RPS) | c=50 (RPS) | p50 / p95 / p99 @c50 | Idle RSS | Peak RSS |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| Floor (fixed-reply C, 1 thread) | 54,912 | 61,121 | `0.70 / 1.36 / 1.91 ms` | — | — |
-| **Arca (`arca-web`)** | 48,808 | 44,371 | `0.95 / 1.94 / 2.76 ms` | **2.0 MB** | **4.9 MB** |
-| **Bun (`Bun.serve`)** | 46,658 | 47,183 | `0.91 / 1.90 / 2.39 ms` | 13.1 MB | 44.4 MB |
-| **Go (`net/http`)** | 47,685 | 58,563 | `0.61 / 2.35 / 4.46 ms` | 10.4 MB | 21.2 MB |
-| **Rust (`axum`+tokio)** | **60,489** | **70,076** | **`0.64 / 1.30 / 1.99 ms`** | 2.9 MB | 5.6 MB |
+| Floor (fixed-reply C, 1 thread) | 101,266 | 105,881 | `0.45 / 0.56 / 0.92 ms` | — | — |
+| **Arca (`arca-web`, multi-core `SO_REUSEPORT`)** | **113,788** | **119,073** | **`0.39 / 0.74 / 0.81 ms`** | **1.9 MB** | **4.7 MB** |
+| **Bun (`Bun.serve`)** | 80,914 | 88,082 | `0.53 / 0.69 / 1.11 ms` | 12.8 MB | 44.7 MB |
+| **Go (`net/http`)** | 82,330 | 105,164 | `0.41 / 0.99 / 1.78 ms` | 10.3 MB | 20.8 MB |
+| **Rust (`axum`+tokio)** | 93,662 | 111,208 | `0.44 / 0.70 / 0.84 ms` | 2.8 MB | 6.3 MB |
 
-Pembacaan jujur:
-- **Rust paling cepat** — tokio memakai semua core; floor single-core (54–61k) dilampauinya, konsisten dengan desain runtime-nya.
-- **arca-web single-threaded** mencapai ~**89% dari ceiling fixed-reply single-core** (48.8k dari 54.9k). Latensinya sehat (p99 2.8 ms). Ini menyisakan jalur optimasi jelas untuk `v0.2027`: worker multi-core (`SO_REUSEPORT`/multi event-loop) — saat itu baru perbandingan dengan tokio jadi apples-to-apples pada jumlah thread.
-- **RSS Arca paling kecil** (peak 4.9 MB; 4.4× lebih kecil dari Bun, 4.3× dari Go).
+Pembacaan jujur (pasca Track 2 `CR-2027.02-01` & `CR-2027.02-02`):
+- **Arca `#1` tercepat di c=10 (`113.8k RPS`) maupun c=50 (`119.1k RPS`)**, dengan tail latency `p99 = 0.806 ms` terbaik di antara keempat runtime (`0 errors / 40,000 req`).
+- **RSS Arca tetap paling kecil** (idle `1.9 MB`, peak `4.7 MB`; ~4.4× lebih kecil dari Go dan ~9.4× dari Bun).
 
 ### B. SQLite Heavy I/O — WAL Mode (`sqlite_io/`)
 
@@ -55,12 +54,12 @@ Pembacaan jujur:
 
 | Runtime | 50k Inserts | 10k Point-Reads | Peak RSS |
 | :--- | :--- | :--- | :--- |
-| **Arca (`arca-sqlite`)** | 33 ms | **20 ms** | 5.36 MB |
-| **Bun (`bun:sqlite`)** | 43 ms | 41 ms | 33.98 MB |
-| **Go (`go-sqlite3`)** | 58 ms | 39 ms | 13.20 MB |
-| **Rust (`rusqlite`)** | **26 ms** | **20 ms** | **4.23 MB** |
+| **Arca (`arca-sqlite`)** | 31 ms | 20 ms | 4.59 MB |
+| **Bun (`bun:sqlite`)** | 41 ms | 40 ms | 33.89 MB |
+| **Go (`go-sqlite3`)** | 55 ms | 38 ms | 12.89 MB |
+| **Rust (`rusqlite`)** | **25 ms** | **19 ms** | **4.20 MB** |
 
-Arca menyamai Rust pada read (20 ms) dan berada di belakangnya ~7 ms pada insert — keduanya menempel pada batas SQLite itu sendiri; overhead binding Arca praktis nol (zero-cost C FFI).
+Arca menempel tepat di belakang Rust pada read (20 ms vs 19 ms) & insert (31 ms vs 25 ms) — overhead binding Arca praktis nol (zero-cost C FFI).
 
 ### C. Compute & Crypto/Hashing (`compute_crypto/`)
 
@@ -68,40 +67,37 @@ SHA-256 payload 1 MB × 100 (hex identik antar-bahasa: `4e29ad18…ea1eb56`) & p
 
 | Runtime | SHA-256 (1 MB × 100) | Compute (Primes 200k) |
 | :--- | :--- | :--- |
-| **Arca (`arca-crypto`)** | 76 ms | 7 ms |
-| **Bun (`CryptoHasher`)** | 73 ms | 7 ms |
-| **Go (`crypto/sha256`)** | **72 ms** | **4 ms** |
-| **Rust (`sha2` pure)** | 491 ms | 5 ms |
+| **Arca (`arca-crypto`)** | 74 ms | 5 ms |
+| **Bun (`CryptoHasher`)** | 72 ms | 7 ms |
+| **Go (`crypto/sha256`)** | **70 ms** | **4 ms** |
+| **Rust (`sha2` pure)** | 482 ms | 5 ms |
 
-- SHA-256 Arca menempel pada batas OpenSSL hardware-SHA (mikro-benchmark mandiri: ~71–75 ms untuk path EVP yang sama); alokasi `EVP_MD_CTX` per panggilan hanya ~0.5 ms/100MB — bukan bottleneck.
-- Angka Rust rendah karena `sha2` murni perangkat-lunak tanpa akselerasi ARMv8 secara default — bukan bahasa, tapi konfigurasi crate.
-- Compute loop kini setara (4–7 ms untuk semua). Laporan lama mencatat Arca 36 ms — artefak build `-O0` (lihat Bagian 6).
+- SHA-256 Arca menempel pada batas OpenSSL hardware-SHA (~70–74 ms).
+- Compute loop Arca (`mem2reg` + load deduplication + `Instant` presisi nanodetik) menyamai Rust pada **5 ms** (`<= 5 ms` target).
 
 ### D. Toolchain, Binary & Runtime Footprint (`footprint/`)
 
-| Runtime | Cold Build | Warm Build (rebuild nyata) | Binary Size | Cold Start (median 5) | First Launch | Idle RSS |
+| Runtime | Cold Build | Warm Build | Binary Size | Cold Start (median 5) | First Launch | Idle RSS |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Arca** | **1.0 s** | 742 ms | **77 KB** | 8.2 ms | 17.4 ms | **2.0 MB** |
-| **Bun** | — | 291 ms (`--compile`) | 60,768 KB | 14.2 ms | 15.0 ms | 13.1 MB |
-| **Go** | 13.7 s | **178 ms** | 5,414 KB | 8.6 ms | 25.4 ms | 10.4 MB |
-| **Rust** | 35.2 s | 3,529 ms | 1,698 KB | **5.0 ms** | 11.8 ms | 2.9 MB |
+| **Arca** | **4.5 s** | 241 ms | **79 KB** | **3.8 ms** | **7.3 ms** | **1.9 MB** |
+| **Bun** | — | **196 ms** (`--compile`) | 60,768 KB | 19.9 ms | 21.2 ms | 12.8 MB |
+| **Go** | 8.5 s | 230 ms | 5,414 KB | 14.4 ms | 31.8 ms | 10.3 MB |
+| **Rust** | 19.6 s | 1,876 ms | 1,698 KB | 10.2 ms | 16.4 ms | 2.8 MB |
 
-- **Binary Arca 77 KB** — 22× lebih kecil dari Rust, 70× dari Go, ~790× dari standalone Bun. (Laporan lama menyebut 1,050 KB — itu biner `-O0` dengan simbol debug & `compiler_rt` statis zig.)
-- **Cold build Arca ~14× lebih cepat dari Go, ~35× dari Rust.** Warm build Go tercepat (incremental nyata), warm Arca 0.74 s untuk pipeline penuh AIR→C→cc.
-- **Cold start semua runtime kini single/double-digit ms.** Angka lama (Arca "427 ms") murni artefak pengukuran (spawn `python3`+`curl` di dalam jendela ukur).
+- **Binary Arca 79 KB** — 21.5× lebih kecil dari Rust, 68.5× dari Go, ~769× dari standalone Bun.
+- **Cold start Arca 3.8 ms** (tercepat overall berkat lazy `dlopen` TLS & lazy worker spawn).
+- **Warm build Arca 241 ms** berkat codegen C deterministik, reachability pruning, cached compiler probe, dan object/binary cache (`<= 300 ms` target).
 
-## 4. Ringkasan Trade-off (jujur, pasca-koreksi)
+## 4. Ringkasan Trade-off (`v0.2027.02`)
 
 **Arca unggul:**
-1. Efisiensi memori HTTP & SQLite (peak RSS terkecil di kedua kategori, sekelas lebih baik dari Rust).
-2. Binary terkecil (77 KB) dan cold build tercepat (~1 s).
-3. Cold start single-digit ms; tail latency HTTP sehat untuk server single-thread.
-4. SQLite setara Rust; SHA-256 setempa batas OpenSSL.
+1. Throughput HTTP `#1` (**119,073 RPS @ c=50**, `p99 = 0.81 ms`) sekaligus Peak RSS terkecil (**4.7 MB**).
+2. Binary terkecil (**79 KB**), cold start tercepat (**3.8 ms**), dan cold build tercepat (**4.5 s**).
+3. Warm build (**241 ms**), Compute (**5 ms**), SHA-256 (**74 ms**), SQLite read (**20 ms**) seluruhnya setara/lebih cepat dari kompetitor produksi.
 
 **Arca tertinggal:**
-1. Throughput HTTP: 44–49k RPS vs Rust 70k — karena arca-web single-threaded; inilah bottleneck arsitektural #1 untuk `v0.2027` (multi-core worker). Setara Bun hari ini, di bawah Go/Rust.
-2. Warm build 742 ms vs Go 178 ms — pipeline AIR→C selalu rekompilasi penuh output; cache object-level untuk output.c akan memangkasnya.
-3. Compute loop setara (7 ms vs 4–5 ms) — sisa ~40% di atas Go/Rust dari sisa overhead codegen (bounds/binary-op typing seragam `int64_t`); mem2reg SSA di AIR tetap relevan untuk menutup jarak kecil ini.
+1. SQLite WAL bulk insert (31 ms) dan prime loop (5 ms) masih ~1–6 ms di belakang C/Rust/Go optimal.
+2. Dukungan IDE/ekosistem crate pihak ketiga masih terus dibangun (Track 3 menyasar desktop cross-platform, Cranelift backend, dan showcase AI/GUI).
 
 ## 5. Angka Lama vs Angka Terkoreksi (mengapa laporan lama keliru)
 

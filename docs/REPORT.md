@@ -130,3 +130,18 @@
   - Backtick template literal `` `...${expr}...` `` end-to-end (lexer, AST, sub-parser, HIR, typechecker, AIR, runtime `arca_f64_to_str` & `arca_bool_to_str`, C backend, formatter, dan oracle `arca-air-eval`), memungkinkan JSON response tanpa escape `\"` (`26_template_string.arca` PASS).
 - **LANG-07 (`CR-04`):** Tipe function pointer kelas satu `fn(A, B) -> R` di parser, typechecker, AIR (`AirValue::FnRef`, `AirInstruction::IndirectCall`), C backend (typedef `ArcaFn_*` topologis & zero-overhead call), `arca-hir` renamer (`extern fn` + `enum_payloads`), serta oracle `arca-air-eval` (`27_fn_pointer.arca` PASS). `libs/arca-web` kini menyediakan `get_fn`, `post_fn`, `put_fn`, `patch_fn`, `delete_fn`, `options_fn`, `any_fn`, `dispatch_fn`, dan `serve` pada `App`/`Router`/`RouteGroup`.
 - **APP-REFACTOR (`CR-05`):** Diadopsi di `showcases/benchmarks/http_api/arca/`, `showcases/examples/kilat-js/`, `showcases/benchmarks/compute_crypto/arca/`, `showcases/benchmarks/sqlite_io/arca/`, dan `showcases/tests/lang_features.arca` (seluruhnya `0 extern fn` dan `<= 400` baris/file).
+
+---
+
+### M. Track 1 Verification (`CR-2027.01-02` — Language Hardening & Dogfooding)
+- **`let mut` Enforcement (`E0213`) & Enum `match` Exhaustiveness (`E0214`):** Terverifikasi di `cr_ergonomics_test.rs` (`test_let_mut_and_enum_exhaustiveness_enforced`) serta pembaruan seluruh contoh & corpus.
+- **Full Dogfooding:** `lumbung-s3`, `my-ai-router`, `arca-kv`, `playground/04_arena_loop.arca` mengadopsi sintaks baru dengan `0 extern fn`. Semua blok Arca di `docs/LANGUAGE_GUIDE.md` lolos `arca check --json` (`[]`).
+
+### N. Track 2 Verification (`CR-2027.02-01` & `CR-2027.02-02` — Performance Parity & Optimization)
+- **`arca-web` Multi-Core (`SO_REUSEPORT`):** Worker kqueue multi-core (up to 8 threads), `_Thread_local` 8KB request buffer, fast-path 4KB `send()`, lazy `dlopen` OpenSSL (`libssl.3`), dan lazy extra-worker spawn pasca respons pertama.
+- **Benchmark (`./showcases/benchmarks/run_benchmarks.sh`):**
+  - **HTTP c50:** **119,073.1 RPS** (`c=10`: **113,788.3 RPS**, `p99 = 0.806 ms`, `Peak RSS = 4.73 MB`) — mengungguli Rust (`111.2k`), Go (`105.2k`), dan Bun (`88.1k`).
+  - **Cold Start (median 5):** **3.807 ms** (`first = 7.329 ms`, `min = 3.720 ms`).
+  - **Warm Build / Binary:** **241 ms** / **79 KB** (code-gen C deterministik, reachability pruning, cached compiler probe, `bins/` + `objs/` cache).
+  - **Compute / Crypto / SQLite:** Primes **5 ms**, SHA-256 **74 ms**, SQLite **31 ms / 20 ms** (`4.59 MB`).
+- **Full Regression Gate:** `./scripts/check_arch.sh` (19 crate, `arca-air-eval` corpus, `run_std.sh` 3/3) dan `./showcases/tests/run_all.sh` (8/8 E2E) PASS 100%.
