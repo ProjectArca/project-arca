@@ -55,3 +55,11 @@
 - **`CR-02` (`LANG-03`):** Postfix `?` & `fail()` lulus di `lang_features.arca` dan `cargo test --workspace`.
 - **`CR-03` (`AUDIT-01`):** `leaks` macOS setelah 1.000 concurrent requests pada `mini-lumbung`: `3500 nodes malloced for 468 KB`, **`0 leaks for 0 total leaked bytes`** (kenaikan RSS murni dari SQLite WAL page cache).
 - **`CR-04` (`APP-01`):** `lumbung_s3_test.sh` PASS (`PUT /my-bucket`, `GET /`, `PUT /my-bucket/hello.txt`, `GET` SHA-256 `07e77684...` identik dengan `shasum -a 256`, `DELETE`, `sqlite3` count = `0`).
+
+### G. Full-Feature Application Ports (`APP-03` & `APP-04`)
+- **`LumbungS3` (`apps/LumbungS3`, branch `feat/arca-port`):**
+  - Port penuh 11 tabel SQLite WAL, Auth (register/login/verify/users/role guard), Buckets (CRUD, visibility, versioning), Objects (single PUT, multipart initiate/part/complete/abort, presigned URLs, versionId, delete markers, metadata, tagging), Access Keys (`LBG...`) & CORS rules, Shares & Public Share, Lifecycle rules & evaluate, Metrics, dan SPA static serving.
+  - Verifikasi E2E (`curl` + `sqlite3`): **ALL PASS** (`journal_mode = wal`).
+- **`MyAiRouter` (`apps/MyAiRouter`, branch `feat/arca-port`):**
+  - Port penuh 12 tabel SQLite WAL, Gateway `/v1/chat/completions` (non-streaming & real-time SSE streaming), priority-based fallback & retry ke upstream HTTP/HTTPS (OpenSSL TLS), `/v1/models`, API key auth (`sk-arca-...`), provider connections, combos, proxies, chat sessions, optimizer preview, usage stats/logs, traces, dan backup.
+  - Verifikasi E2E (`curl` + local upstream HTTP/SSE + `sqlite3`): **ALL PASS** (`journal_mode = wal`, `fallbackCount = 1`, `totalRequests = 2`).

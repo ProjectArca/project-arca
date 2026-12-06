@@ -5,6 +5,8 @@
 ---
 
 ## Done (Selesai & Terverifikasi)
+- [x] **APP-03:** Full-feature port **LumbungS3** (`feat/arca-port`) menggunakan `arca-web` + `arca-sqlite` + `arca-crypto` — `apps/LumbungS3`
+- [x] **APP-04:** Full-feature port **MyAiRouter** (`feat/arca-port`) dengan OpenAI/Anthropic/Gemini/Ollama routing, SSE streaming, fallback, & SQLite WAL traces/usage — `apps/MyAiRouter`
 - [x] **DOC-01:** Finalisasi dokumentasi lengkap di `docs/` & sinkronisasi `.forge/board_tasks.json` — `project-arca`
 - [x] **PKG-01:** Git dependency fetcher otomatis (`~/.arca/pkg`), transitive `[c_sources]`, & `arca.lock` — `arca` (`08a15f5`)
 - [x] **LANG-03:** Postfix `?` error propagation operator & `fail()` disambiguation — `arca` (`71cccd0`)
