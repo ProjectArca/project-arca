@@ -7,6 +7,7 @@ import { ECOSYSTEM_PACKAGES } from './data/arcaContent'
 export function App() {
   const [cliMode, setCliMode] = useState<'release' | 'cranelift'>('release')
   const [copiedCli, setCopiedCli] = useState(false)
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
   const cliCommand =
     cliMode === 'release'
@@ -44,10 +45,57 @@ export function App() {
             <a href="#ecosystem">Ecosystem</a>
           </nav>
 
-          <a href="#quickstart" className="header-cta">
-            Install CLI
-          </a>
+          <div className="header-end">
+            <a href="#quickstart" className="header-cta">
+              Install CLI
+            </a>
+            <button
+              type="button"
+              className="header-menu-btn"
+              aria-expanded={mobileMenuOpen}
+              aria-controls="mobile-nav-panel"
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              onClick={() => setMobileMenuOpen((v) => !v)}
+            >
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+                {mobileMenuOpen ? (
+                  <>
+                    <path d="M4 4L14 14" stroke="currentColor" strokeWidth="1.75" />
+                    <path d="M14 4L4 14" stroke="currentColor" strokeWidth="1.75" />
+                  </>
+                ) : (
+                  <>
+                    <path d="M2.5 5H15.5" stroke="currentColor" strokeWidth="1.75" />
+                    <path d="M2.5 9H15.5" stroke="currentColor" strokeWidth="1.75" />
+                    <path d="M2.5 13H15.5" stroke="currentColor" strokeWidth="1.75" />
+                  </>
+                )}
+              </svg>
+            </button>
+          </div>
         </div>
+
+        {mobileMenuOpen && (
+          <nav id="mobile-nav-panel" className="mobile-nav-panel" aria-label="Mobile navigation">
+            <div className="container mobile-nav-links">
+              <a href="#highlighter" onClick={() => setMobileMenuOpen(false)}>
+                Highlighter
+              </a>
+              <a href="#benchmarks" onClick={() => setMobileMenuOpen(false)}>
+                Benchmarks
+              </a>
+              <a href="#syntax" onClick={() => setMobileMenuOpen(false)}>
+                Syntax
+              </a>
+              <a href="#ecosystem" onClick={() => setMobileMenuOpen(false)}>
+                Ecosystem
+              </a>
+              <a href="#quickstart" onClick={() => setMobileMenuOpen(false)}>
+                Pipeline &amp; CLI
+              </a>
+            </div>
+          </nav>
+        )}
       </header>
 
       <main id="top">
@@ -154,11 +202,11 @@ export function App() {
                 <tbody>
                   {ECOSYSTEM_PACKAGES.map((pkg) => (
                     <tr key={pkg.name}>
-                      <td>
+                      <td className="pkg-col" data-label="Package">
                         <code>{pkg.name}</code>
                       </td>
-                      <td>{pkg.role}</td>
-                      <td className="metric-col">{pkg.status}</td>
+                      <td className="role-col" data-label="Capabilities">{pkg.role}</td>
+                      <td className="metric-col" data-label="Verified Metric">{pkg.status}</td>
                     </tr>
                   ))}
                 </tbody>

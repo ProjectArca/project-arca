@@ -39,6 +39,7 @@ html {
   font-family: var(--font-body);
   font-size: 16px;
   line-height: 1.55;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -46,6 +47,7 @@ body {
   margin: 0;
   background: radial-gradient(circle at 8% 4%, #faf9f6 0%, var(--bg-stone) 55%, var(--bg-stone-alt) 100%);
   color: var(--ink-carbon);
+  overflow-x: clip;
 }
 
 ::selection {
