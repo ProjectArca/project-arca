@@ -5,3 +5,5 @@ libs/
 showcases/
 apps/
 target/
+build/
+data/
