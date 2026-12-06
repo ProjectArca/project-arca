@@ -64,8 +64,8 @@ Golden rule for AI Agents: NEVER hallucinate syntax, NEVER emit `extern fn` in a
 - `std/string`: `len(s)`, `is_empty(s)`, `eq(a, b)`, `trim(s)`, `contains(s, sub)`, `starts_with(s, p)`, `ends_with(s, suf)`, `concat(a, b)`, `join(a, sep, b)`, `find(s, needle)`, `rfind(s, ch)`, `count(s, sub)`, `sub(s, start, end)`, `slice(s, start)`, `left(s, n)`, `right(s, n)`, `split(s, delim, idx)`, `split_count(s, delim)`, `replace(s, from, to)`, `repeat(s, n)`, `lower(s)`, `upper(s)`, `format(fmt, arg)`, `format2(fmt, a, b)`, `to_string(n)`, `parse_int(s)`, `parse_i64(s)`.
 - `std/fs`: `exists(p)`, `is_file(p)`, `is_dir(p)`, `size(p)`, `modified_ms(p)`, `read(p)`, `write(p, data)`, `append(p, data)`, `remove(p)`, `remove_dir(p)`, `mkdir(p)`, `mkdir_all(p)`, `rename(a, b)`, `copy(src, dst)`, `list_dir(p)`.
 - `std/path`: `join(a, b)`, `filename(p)`, `parent(p)`, `extension(p)`, `stem(p)`, `normalize(p)`, `is_absolute(p)`.
-- `std/env`: `get(name)`, `get_or(name, fallback)`, `set(name, val)`, `current_dir()`, `args(i)`.
-- `std/time`: `now_ms()`, `now_ns()`, `unix_ms()`, `sleep(ms)`, `Instant::now()` / `.elapsed_ms()` / `.elapsed_ns()`.
+- `std/env`: `get(name)`, `get_or(name, fallback)`, `set(name, val)`, `current_dir()`, `arg_count()`, `args(i)`.
+- `std/time`: `now_ms()`, `now_ns()`, `unix_ms()`, `sleep(ms)`, `Instant.now()` / `.elapsed_ms()` / `.elapsed_ns()`.
 - `std/json`: `get(json, key)`, `escape(s)`, `quote(s)`, `url_encode(s)`, `url_decode(s)`.
 - `std/io`: `read_line()`, `stdout_write(s)`, `stderr_write(s)` (plus builtins `println(...)`, `print(...)`).
 - `std/os` / `std/process`: `arch()`, `name()`, `cpu_count()`, `run(cmd)`, `output(cmd)`, `exit(code)`.
@@ -99,7 +99,23 @@ flags = ["-O2"]
 
 ## 7. Anti-Hallucination Checklist (Do NOT Write These)
 1. **No Rust macros**: NO `println!("...", x)`, `vec![]`, `format!("...")`. Use `println(x)` or `format("hi {}", x)` from `std/string`.
-2. **No `.` or `::` confusion**: Use `import { fn_name } from "std/fs"` and call `read(p)` directly (or `StructName { ... }` + `instance.method()`). Enum variants use `Enum::Variant`.
+2. **No `.` or `::` confusion**: Static struct methods use `.` (`Server.bind(8080)`, `Database.open(db)`, `Instant.now()`). Enum variants use `::` (`Status::Active`). Stdlib functions are imported directly (`import { read } from "std/fs"`).
 3. **Strings are `const char*` values**: Compare with `s == "ok"`, concatenate with `"a" + "b"`, convert int with `to_string(n)`.
 4. **Error handling**: Use `-> T ! E` with `return fail("msg")` and `?` propagation — do NOT wrap `T ! E` in `try/catch` (`try/catch` is only for `throw`).
-5. **Comments**: Only `// line comments` are valid syntax everywhere. Keep every `.arca` source file <= 400 lines.
+5. **Comments & Keywords**: Only `// line comments` are valid syntax everywhere. Avoid reserved keywords like `group` (use `scope` instead). Keep every `.arca` file <= 400 lines.
+
+## 8. Official Frameworks (`libs/*`, Zero `extern fn` in Apps)
+- **`arca-web`** (`App`, `Router`, `Context`, `JsonBuilder`, `Cors`, `Logger`, `BearerAuth`, `RateLimiter`):
+  - Routing (`:param`, `*wildcard`): `let app = App.bind(port)?`; `app.get("/users/:id", 1)` / `.post(...)` / `.put(...)` / `.patch(...)` / `.delete(...)`; `let api = app.scope("/api/v1"); api.get("/ping", 2)`; match with `app.dispatch(ctx)` (returns route id or `-1`, sets `ctx.param("id")`).
+  - Standalone router: `let r = Router.new()`; `.get(...)` / `.options(...)` / `.any(...)` / `.match_req(req)` / `.param("id")`.
+  - Middleware: `cors()`, `Cors.with_origin(o)`, `logger()`, `bearer_auth(tok)`, `rate_limiter(max, win_ms)`. On context: `ctx.use_cors(c)`, `ctx.use_auth(auth)`, `ctx.use_rate_limit(rl)` (return `false` if middleware already replied).
+  - Context & Streaming: `let ctx = app.next()` (auto-resets per-request arena on next iteration) or `Context.from_logged(req, log)`; `.param("id")`, `.header(k)`, `.json_str(k)`, `.reply_json(200, body)`, `.reply_text(200, body)`, `.reply_embedded("/index.html")` (`--embed-dir`), `let s = ctx.sse(); s.send("ev", data); s.close()`.
+  - JSON builder: `let jb = JsonBuilder.begin(); jb.str("k", "v"); jb.num("n", 1); jb.flag("ok", true); jb.build()`.
+- **`arca-sqlite`** (`Database`, `Pool`, `Transaction`, `Statement`, `Row`, `QueryBuilder`, `Migrator`):
+  - `let db = Database.open(path)?` (WAL enabled); `let tx = Transaction.begin(db)?`; `defer tx.auto_rollback()`; `tx.exec(sql)?`; `tx.commit()?`.
+  - Parameterized CRUD (SQLi-safe, call `qb.free()`): `let qb = QueryBuilder.select("users", "id, name"); qb.where_eq("name", v); qb.order_by("id", true); qb.limit(10); let st = qb.query(db)?;` and `QueryBuilder.insert("users")` / `.update(...)` / `.delete(...)` + `.set_str(...)` / `.set_i64(...)` + `.exec(db)?`.
+  - Migrations: `let m = Migrator.new(db)?`; `m.apply(1, "init", sql)?` (idempotent via `_arca_migrations`).
+- **`arca-cli-kit`** (`CliApp`, `Command`):
+  - `let app = CliApp.new("name", "0.1.0", "desc")`; `.flag_str(long, short, req, def, desc)`, `.flag_i32(...)`, `.flag_bool(long, short, desc)`, `.arg(name, req, desc)`.
+  - Subcommands: `let sub = app.command("serve", "desc"); sub.flag_i32("port", "p", false, 8080, "Port"); sub.arg("db", true, "DB")`.
+  - Parse OS argv: `let handled = app.parse_os()?` (`true` = `--help`/`--version` handled -> `return 0`); read `app.subcommand()`, `app.get_str(k)`, `app.get_i32(k)`, `app.get_bool(k)`, `app.pos(i)`, `app.free()`.

@@ -78,3 +78,19 @@
 - **DX & Runtime Fixes (`./showcases/tests/run_all.sh`):**
   - Perbaikan TLS ring buffer di `arca_int_to_str`, `arca_str_split` (`strstr`), `arca_str_replace`, `arca_web_req_header`, `arca_sqlite_col_str`, serta penutupan `stream_fd` SSE di `libs/arca-web/csrc/http_client.c`.
   - `./showcases/tests/run_all.sh` (**7 tahap**: `check` semua file `showcases/`, `lang_features.arca`, Crypto KAT & PQC ML-DSA-65/ML-KEM-768, `arca-notes` IPC, `LumbungS3`, `MyAiRouter` + SSE streaming, `KilatJS`): **ALL PASS (exit 0)**.
+
+---
+
+### I. Milestone 2 Verification (Full-Feature Framework Ports — `arca-web`, `arca-sqlite`, `arca-cli-kit`)
+- **Compiler & Runtime Fixes (`arca`):**
+  - 3-pass struct resolution di `arca-typechecker` (`checker/{mod.rs,expr.rs}`) + `struct_fields` / `defer` clone pada `return fail(...)` & `?` di `arca-air` (`builder/{mod.rs,expr.rs}`).
+  - OS `argc`/`argv` (`arca_set_args`, `std/env.{arg_count,args}`) dan propagasi exit code `fn main() -> i32` di `arca-backend` (`c_codegen/mod.rs`) & `arca_runtime.c`.
+- **`libs/arca-web` (`./libs/arca-web/tests/run_web_e2e.sh` — 0 `extern fn` di `e2e_app`):**
+  - Radix-tree router (`:param`, `*wildcard`, `.scope("/api/v1")`, `GET/POST/PUT/PATCH/DELETE/OPTIONS`, `404`/`405`), composable middleware (`cors()`, `logger()`, `bearer_auth()`, `rate_limiter()`), `JsonBuilder`, SSE streaming dengan auto-close, `--embed-dir` static files, dan auto per-request arena reset: **PASS**.
+- **`libs/arca-sqlite` (`./libs/arca-sqlite/tests/run_sqlite_e2e.sh` — 0 `extern fn` di `e2e_app`):**
+  - `Database` (WAL default), `Pool`, `Transaction` (commit + `defer tx.auto_rollback()` pada error union `?`), parameterized `QueryBuilder` (SQLi-safe `select`/`insert`/`update`/`delete`), dan `Migrator` (`_arca_migrations`): **17 checks, 0 failed** + verifikasi CLI `sqlite3` (`wal`, `_arca_migrations=2`, `users=2`, `rolled_back_user=0`).
+- **`libs/arca-cli-kit` (`./libs/arca-cli-kit/tests/run_cli_kit_e2e.sh` — 0 `extern fn` di `e2e_app`):**
+  - `CliApp`, `Command` subcommands, typed flags (`--port`, `--host`, `-v`), positional args, validasi missing required/invalid flag, auto `--help` & `--version`: **31 unit checks, 0 failed** + OS `argv` & non-zero exit code verification **PASS**.
+- **Regresi & Modularitas:**
+  - `./scripts/check_arch.sh` (seluruh `.rs`/`.c`/`.arca` <= 400 baris, `cargo test --workspace`, `cargo test -p arca-air-eval`, `arca/tests/run_std.sh` `3 of 3 passed`): **ALL PASS**.
+  - `./showcases/tests/run_all.sh` (7 tahap): **ALL PASS**.
