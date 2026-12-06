@@ -107,3 +107,13 @@
   - **`my-ai-router`** (modular 3 file: `main`, `db`, `routes`): multi-provider routing + fallback, `401` auth, `429` rate limiter, SSE streaming `[DONE]`, & WAL (`PASS`).
   - **`arca-kv`** (modular 3 file: `main`, `store`, `resp` + `run_kv_e2e.sh`): TCP RESP2 server (`PING`, `SET`+`EX`, `GET`, `DEL`, `INCR`, `MGET`, `SAVE`, `QUIT`) + disk snapshot persistence setelah restart (`PASS`).
   - **`arca-notes` & `kilat-js`**: `0 extern fn`, build native & E2E (`notes_ipc_test.sh`, `kilat_js_test.sh`) (`PASS`).
+
+---
+
+### K. Milestone 4 Verification (Head-to-Head Benchmark: Bun vs. Go vs. Rust vs. Arca)
+- **Suite Reproducible (`./showcases/benchmarks/run_benchmarks.sh`):**
+  - **HTTP API (`c=10` & `c=50`):** Arca `28,530 RPS` (`p99 0.431ms`) & `28,311 RPS` (`p99 1.865ms`), Peak RSS `3.68 MB` (setara Rust `3.70 MB`, lebih hemat dari Go `18.86 MB` dan Bun `29.22 MB`).
+  - **SQLite WAL (`50k` inserts + `10k` reads):** Arca `48 ms` insert / `21 ms` read (`6.67 MB` RSS), menyamai Rust `21 ms` read.
+  - **Compute & Crypto (`1 MB × 100` SHA-256 & `200k` primes):** Arca `143 ms` / `36 ms` (identik SHA-256 `4e29ad18...ea1eb56`, `17984` primes).
+  - **Footprint:** Binary rilis Arca `1,050 KB` (terkecil di antara keempat runtime), warm build `842 ms`.
+- Laporan lengkap & analisis trade-off tersimpan di [`docs/BENCHMARK_REPORT.md`](./BENCHMARK_REPORT.md).

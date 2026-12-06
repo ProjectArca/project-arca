@@ -36,7 +36,7 @@ echo "PASS: All core compiler, stdlib, runtime, and library source files are <= 
 echo ""
 echo "=== Application extern fn Audit ==="
 if [ -d "$ROOT_DIR/showcases/benchmarks" ]; then
-  bench_extern=$(grep -rn "extern fn" "$ROOT_DIR/showcases/benchmarks" --include="*.arca" 2>/dev/null | wc -l | tr -d ' ')
+  bench_extern=$((grep -rn "extern fn" "$ROOT_DIR/showcases/benchmarks" --include="*.arca" 2>/dev/null || true) | wc -l | tr -d ' ')
   if [ "$bench_extern" -gt 0 ]; then
     echo "FAIL: Found $bench_extern 'extern fn' declaration(s) in showcases/benchmarks/"
     exit 1
