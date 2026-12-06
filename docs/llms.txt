@@ -32,8 +32,7 @@ Golden rule for AI Agents: NEVER hallucinate syntax, NEVER emit `extern fn` in a
 ## 2. Control Flow, Error Handling & Memory
 - Branches & Loops:
   - `if cond { ... } else { ... }`
-  - `while cond { ... }`
-  - `for i in 0..10 { ... }`
+  - `while cond { ... }` (`let mut i = 0; while i < 10 { i = i + 1 }`)
   - `loop { if done { break } }` (`continue` supported)
 - Checked Error Unions (`T ! E`) — **preferred over exceptions**:
   ```arca
@@ -113,9 +112,9 @@ flags = ["-O2"]
   - JSON builder: `let jb = JsonBuilder.begin(); jb.str("k", "v"); jb.num("n", 1); jb.flag("ok", true); jb.build()`.
 - **`arca-sqlite`** (`Database`, `Pool`, `Transaction`, `Statement`, `Row`, `QueryBuilder`, `Migrator`):
   - `let db = Database.open(path)?` (WAL enabled); `let tx = Transaction.begin(db)?`; `defer tx.auto_rollback()`; `tx.exec(sql)?`; `tx.commit()?`.
-  - Parameterized CRUD (SQLi-safe, call `qb.free()`): `let qb = QueryBuilder.select("users", "id, name"); qb.where_eq("name", v); qb.order_by("id", true); qb.limit(10); let st = qb.query(db)?;` and `QueryBuilder.insert("users")` / `.update(...)` / `.delete(...)` + `.set_str(...)` / `.set_i64(...)` + `.exec(db)?`.
+  - Parameterized CRUD (SQLi-safe, call `qb.free()`, and `Statement.exec()?` auto-finalizes): `let qb = QueryBuilder.select("users", "id, name"); qb.where_eq("name", v); ...; let st = qb.query(db)?;` / `qb.exec(db)?`.
   - Migrations: `let m = Migrator.new(db)?`; `m.apply(1, "init", sql)?` (idempotent via `_arca_migrations`).
 - **`arca-cli-kit`** (`CliApp`, `Command`):
   - `let app = CliApp.new("name", "0.1.0", "desc")`; `.flag_str(long, short, req, def, desc)`, `.flag_i32(...)`, `.flag_bool(long, short, desc)`, `.arg(name, req, desc)`.
   - Subcommands: `let sub = app.command("serve", "desc"); sub.flag_i32("port", "p", false, 8080, "Port"); sub.arg("db", true, "DB")`.
-  - Parse OS argv: `let handled = app.parse_os()?` (`true` = `--help`/`--version` handled -> `return 0`); read `app.subcommand()`, `app.get_str(k)`, `app.get_i32(k)`, `app.get_bool(k)`, `app.pos(i)`, `app.free()`.
+  - Parse OS argv: `if !app.parse_os()? { return 0 }` (`false` = `--help`/`--version` printed -> exit 0); read `app.subcommand()`, `app.get_str(k)`, `app.get_i32(k)`, `app.get_bool(k)`, `app.pos(i)`, `app.free()`.

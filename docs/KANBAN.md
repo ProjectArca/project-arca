@@ -5,6 +5,7 @@
 ---
 
 ## Done (Selesai & Terverifikasi)
+- [x] **M3-APPS:** Milestone 3 — Pure Arca (`0 extern fn`) Production App Ports (`lumbung-s3`, `my-ai-router`, `arca-kv` RESP server, `arca-notes`, `kilat-js`) + hard-fail `extern fn` audit in `scripts/check_arch.sh` — `arca`, `arca-web`, `arca-crypto`, `arca-desk`, `showcases`, `project-arca`
 - [x] **M2-FRAMEWORKS:** Milestone 2 — Full-Feature Framework Ports (`libs/arca-web` radix-tree + middleware + SSE + `--embed-dir` + arena reset, `libs/arca-sqlite` `Transaction` + `Pool` + `QueryBuilder` + `Migrator`, `libs/arca-cli-kit` subcommands/flags/pos args/`--help` + OS `argv` & `i32` exit code) — `arca`, `arca-web`, `arca-sqlite`, `arca-cli-kit`, `project-arca`
 - [x] **M1-MOD:** Strict Modularity `<= 400` lines across all core crates, C runtime, stdlib & `libs/*` + `scripts/check_arch.sh` — `arca`, `project-arca`
 - [x] **M1-DIAG:** `arca check --json <file>` (`file`, `line`, `col`, `code`, `message`, `hint`) & `docs/llms.txt` AI cheatsheet — `arca`, `project-arca`
@@ -34,7 +35,6 @@
 ---
 
 ## Todo (Sprint Berikutnya)
-- [ ] **M3-APPS:** Milestone 3 — Pure Arca (`0 extern fn`) Production App Ports (`LumbungS3`, `MyAiRouter`, `ArcaKV`, `ArcaNotes`)
 - [ ] **M4-BENCH:** Milestone 4 — Head-to-Head Benchmark Suite (`Bun` vs. `Go` vs. `Rust` vs. `Arca` + `docs/BENCHMARK_REPORT.md`)
 - [ ] **DESK-01:** Implementasi `desk_linux.c` (WebKitGTK) & `desk_win.c` (WebView2) di `arca-desk`
 - [ ] **BACK-02:** Cranelift fast dev backend (`< 1 detik` build) di `arca-backend`

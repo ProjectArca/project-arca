@@ -20,6 +20,7 @@ done < <(
     "$ROOT_DIR/arca/library" \
     "$ROOT_DIR"/libs/*/src \
     "$ROOT_DIR"/libs/*/csrc \
+    "$ROOT_DIR"/showcases/examples \
     -type f \( -name "*.rs" -o -name "*.c" -o -name "*.arca" \) \
     ! -path "*/vendor/*" \
     ! -name "sqlite3.c" \
@@ -44,8 +45,12 @@ if [ -d "$ROOT_DIR/showcases/benchmarks" ]; then
 fi
 
 if [ -d "$ROOT_DIR/showcases/examples" ]; then
-  ex_extern=$(grep -rn "extern fn" "$ROOT_DIR/showcases/examples" --include="*.arca" 2>/dev/null | wc -l | tr -d ' ')
-  echo "INFO: showcases/examples/ currently has $ex_extern 'extern fn' occurrences (targeted for Milestone 3 cleanup)."
+  ex_extern=$((grep -rn "extern fn" "$ROOT_DIR/showcases/examples" --include="*.arca" 2>/dev/null || true) | wc -l | tr -d ' ')
+  if [ "$ex_extern" -gt 0 ]; then
+    echo "FAIL: Found $ex_extern 'extern fn' declaration(s) in showcases/examples/"
+    exit 1
+  fi
+  echo "PASS: 0 'extern fn' in showcases/examples/"
 fi
 
 echo ""

@@ -94,3 +94,16 @@
 - **Regresi & Modularitas:**
   - `./scripts/check_arch.sh` (seluruh `.rs`/`.c`/`.arca` <= 400 baris, `cargo test --workspace`, `cargo test -p arca-air-eval`, `arca/tests/run_std.sh` `3 of 3 passed`): **ALL PASS**.
   - `./showcases/tests/run_all.sh` (7 tahap): **ALL PASS**.
+
+---
+
+### J. Milestone 3 Verification (Pure Arca `0 extern fn` Application Ports)
+- **Compiler & Stdlib Hardening (`arca`):**
+  - Block-scoped `defer` & branch struct/type propagation di `arca-air` (`builder/{control.rs,expr.rs}`), perbaikan stack buffer overflow & escape parsing di `arca_json.c`, `SO_REUSEADDR` + `SIGPIPE` ignore pada `tcp_listen` (`arca_rt_extra.c`), serta `StringMap` (`std/collections`) & `TcpListener` exports (`std/net`).
+- **Zero `extern fn` Audit (`./scripts/check_arch.sh`):**
+  - `showcases/examples/` turun dari `112` menjadi **`0` `extern fn`** dan kini enforced sebagai **hard FAIL** di `scripts/check_arch.sh` beserta batas `<= 400` baris/file (`PASS`).
+- **Aplikasi Pure Arca (`./showcases/tests/run_all.sh` — 8 tahap PASS):**
+  - **`lumbung-s3`** (modular 5 file: `main`, `db`, `auth`, `buckets`, `objects`): presigned URL valid `200` / tampered `403` / expired `403`, `/metadata`, `/tagging`, `/versions`, `/api/lifecycle/evaluate` SQLite, multipart upload, & WAL (`PASS`).
+  - **`my-ai-router`** (modular 3 file: `main`, `db`, `routes`): multi-provider routing + fallback, `401` auth, `429` rate limiter, SSE streaming `[DONE]`, & WAL (`PASS`).
+  - **`arca-kv`** (modular 3 file: `main`, `store`, `resp` + `run_kv_e2e.sh`): TCP RESP2 server (`PING`, `SET`+`EX`, `GET`, `DEL`, `INCR`, `MGET`, `SAVE`, `QUIT`) + disk snapshot persistence setelah restart (`PASS`).
+  - **`arca-notes` & `kilat-js`**: `0 extern fn`, build native & E2E (`notes_ipc_test.sh`, `kilat_js_test.sh`) (`PASS`).
