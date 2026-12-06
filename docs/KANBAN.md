@@ -5,6 +5,9 @@
 ---
 
 ## Done (Selesai & Terverifikasi)
+- [x] **M1-MOD:** Strict Modularity `<= 400` lines across all core crates, C runtime, stdlib & `libs/*` + `scripts/check_arch.sh` — `arca`, `project-arca`
+- [x] **M1-DIAG:** `arca check --json <file>` (`file`, `line`, `col`, `code`, `message`, `hint`) & `docs/llms.txt` AI cheatsheet — `arca`, `project-arca`
+- [x] **M1-DX:** Auto-fetch `git`+`path` deps + cross-package `import`/`export` + comment-preserving `arca fmt` + `arca lsp` stdio JSON-RPC + TLS ring-buffer runtime/web/sqlite fixes — `arca`, `arca-web`, `arca-sqlite`, `showcases`
 - [x] **APP-03:** Full-feature port **LumbungS3** (`feat/arca-port`) menggunakan `arca-web` + `arca-sqlite` + `arca-crypto` — `apps/LumbungS3`
 - [x] **APP-04:** Full-feature port **MyAiRouter** (`feat/arca-port`) dengan OpenAI/Anthropic/Gemini/Ollama routing, SSE streaming, fallback, & SQLite WAL traces/usage — `apps/MyAiRouter`
 - [x] **DOC-01:** Finalisasi dokumentasi lengkap di `docs/` & sinkronisasi `.forge/board_tasks.json` — `project-arca`
@@ -30,6 +33,9 @@
 ---
 
 ## Todo (Sprint Berikutnya)
+- [ ] **M2-FRAMEWORKS:** Milestone 2 — Full-Feature Framework Ports (`libs/arca-web` radix-tree + middleware, `libs/arca-sqlite` query builder/migrations, `libs/arca-cli-kit`)
+- [ ] **M3-APPS:** Milestone 3 — Pure Arca (`0 extern fn`) Production App Ports (`LumbungS3`, `MyAiRouter`, `ArcaKV`, `ArcaNotes`)
+- [ ] **M4-BENCH:** Milestone 4 — Head-to-Head Benchmark Suite (`Bun` vs. `Go` vs. `Rust` vs. `Arca` + `docs/BENCHMARK_REPORT.md`)
 - [ ] **DESK-01:** Implementasi `desk_linux.c` (WebKitGTK) & `desk_win.c` (WebView2) di `arca-desk`
 - [ ] **BACK-02:** Cranelift fast dev backend (`< 1 detik` build) di `arca-backend`
 - [ ] **APP-02:** Eksperimen `ForgeADE` native & `oris-vector-db` di atas `arca-native`

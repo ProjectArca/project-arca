@@ -63,3 +63,18 @@
 - **`MyAiRouter` (`apps/MyAiRouter`, branch `feat/arca-port`):**
   - Port penuh 12 tabel SQLite WAL, Gateway `/v1/chat/completions` (non-streaming & real-time SSE streaming), priority-based fallback & retry ke upstream HTTP/HTTPS (OpenSSL TLS), `/v1/models`, API key auth (`sk-arca-...`), provider connections, combos, proxies, chat sessions, optimizer preview, usage stats/logs, traces, dan backup.
   - Verifikasi E2E (`curl` + local upstream HTTP/SSE + `sqlite3`): **ALL PASS** (`journal_mode = wal`, `fallbackCount = 1`, `totalRequests = 2`).
+
+---
+
+### H. Milestone 1 Verification (`v0.2026.12` Core, Modularity, AI/Human Ergonomics & DX)
+- **Strict Modularity (`./scripts/check_arch.sh`):** Seluruh file `.rs`, `.c`, `.arca` pada `arca/crates/`, `arca/library/`, dan `libs/*/{src,csrc}` (di luar vendor `sqlite3.c`) telah dimodularisasi di bawah batas **400 baris/file** (`PASS`).
+- **Workspace & Oracle Tests (`./scripts/check_arch.sh`):**
+  - `cargo test --workspace` (**19 crate** termasuk `cli_integration` **8/8** [termasuk `arca check --json` & cross-package `import`/`export` dengan 0 `extern fn` di app], `language_test` **25/25** dengan isolated `ARCA_BUILD_DIR`, `arca-backend` **9/9**, `arca-fmt` **3/3**, `arca-lsp` **4/4** termasuk JSON-RPC stdio round-trip): **ALL PASS**.
+  - `cargo test -p arca-air-eval` (`oracle_corpus.rs`): **PASS**.
+  - `./arca/tests/run_std.sh` (`path_fs`, `string`, `system`): **3 of 3 passed**.
+- **AI Diagnostics & Context:**
+  - `arca check --json <file>` menghasilkan array JSON terstruktur (`file`, `line`, `col`, `code`, `message`, `hint`).
+  - `docs/llms.txt` (~105 baris) ditambahkan sebagai referensi ringkas anti-halusinasi untuk AI Agent.
+- **DX & Runtime Fixes (`./showcases/tests/run_all.sh`):**
+  - Perbaikan TLS ring buffer di `arca_int_to_str`, `arca_str_split` (`strstr`), `arca_str_replace`, `arca_web_req_header`, `arca_sqlite_col_str`, serta penutupan `stream_fd` SSE di `libs/arca-web/csrc/http_client.c`.
+  - `./showcases/tests/run_all.sh` (**7 tahap**: `check` semua file `showcases/`, `lang_features.arca`, Crypto KAT & PQC ML-DSA-65/ML-KEM-768, `arca-notes` IPC, `LumbungS3`, `MyAiRouter` + SSE streaming, `KilatJS`): **ALL PASS (exit 0)**.

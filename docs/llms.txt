@@ -1,0 +1,105 @@
+# Arca (`v0.2026.12`) — AI Agent & Human Quick Reference
+Native systems language (AIR -> C / LLVM / WASM), zero GC, manual/arena memory, zero-cost C FFI.
+Golden rule for AI Agents: NEVER hallucinate syntax, NEVER emit `extern fn` in application code, ALWAYS run `arca check --json <file>` to verify before running.
+
+## 1. Program Structure & Declarations
+- Functions: `fn add(a: i64, b: i64) -> i64 { a + b }` (last expression is implicit return; explicit `return expr` works).
+- Entry point: `fn main() { ... }` or `fn main() -> i64 { ... }`.
+- Variables: `let x = 10`, `let x: i64 = 10`, `let mut count: i64 = 0`, `const MAX = 100`.
+- Primitive types: `i8`, `i16`, `i32`, `i64`, `u8`, `u16`, `u32`, `u64`, `f32`, `f64`, `bool`, `string`, `char`, `void`.
+- Native string ops: `+` concatenates strings; `==` and `!=` compare string contents by value.
+- Structs & Methods:
+  ```arca
+  export struct Counter { value: i64 }
+  extend Counter {
+      export fn inc(self, delta: i64) -> i64 { self.value + delta }
+  }
+  let c = Counter { value: 10 }
+  ```
+- Interfaces & Dynamic Dispatch:
+  ```arca
+  interface Greeter { fn greet(self) -> string }
+  struct Bot implements Greeter { name: string }
+  extend Bot { fn greet(self) -> string { "Hi " + self.name } }
+  fn say(g: dyn Greeter) { println(g.greet()) }
+  ```
+- Enums & Match:
+  ```arca
+  enum Status { Pending, Active, Done }
+  match s { Status::Pending => 0, Status::Active => 1, _ => 2 }
+  ```
+
+## 2. Control Flow, Error Handling & Memory
+- Branches & Loops:
+  - `if cond { ... } else { ... }`
+  - `while cond { ... }`
+  - `for i in 0..10 { ... }`
+  - `loop { if done { break } }` (`continue` supported)
+- Checked Error Unions (`T ! E`) — **preferred over exceptions**:
+  ```arca
+  fn divide(a: i64, b: i64) -> i64 ! string {
+      if b == 0 { return fail("division by zero") }
+      a / b
+  }
+  fn caller() -> i64 ! string {
+      let x = divide(10, 2)?
+      x + 1
+  }
+  // Inspect manually: let r = divide(6, 0); if r.is_err { ... }
+  ```
+- Exceptions & Cleanup: `try { throw 7 } catch e { e }` and `defer cleanup(fd)` (runs on scope/function exit).
+- Structured Concurrency: `spawn { work(arg) }` (captures outer scalar args into task).
+
+## 3. Modules, Packages & Zero-`extern fn` Rule
+- Import from stdlib or dependency declared in `arca.toml`:
+  ```arca
+  import { len, contains, trim, to_string, parse_i64 } from "std/string"
+  import { read, write, exists, mkdir_all, list_dir, remove } from "std/fs"
+  import { App } from "arca-web"
+  ```
+- Exporting from library (`libs/*/src/lib.arca`): `export fn ...`, `export struct ...`.
+- **CRITICAL**: Application code (`showcases/`, user apps) MUST contain **0 `extern fn`** declarations. Wrap all C FFI inside `library/std/*` or `libs/*/src/*`.
+
+## 4. Standard Library (`library/std/*.arca`)
+- `std/string`: `len(s)`, `is_empty(s)`, `eq(a, b)`, `trim(s)`, `contains(s, sub)`, `starts_with(s, p)`, `ends_with(s, suf)`, `concat(a, b)`, `join(a, sep, b)`, `find(s, needle)`, `rfind(s, ch)`, `count(s, sub)`, `sub(s, start, end)`, `slice(s, start)`, `left(s, n)`, `right(s, n)`, `split(s, delim, idx)`, `split_count(s, delim)`, `replace(s, from, to)`, `repeat(s, n)`, `lower(s)`, `upper(s)`, `format(fmt, arg)`, `format2(fmt, a, b)`, `to_string(n)`, `parse_int(s)`, `parse_i64(s)`.
+- `std/fs`: `exists(p)`, `is_file(p)`, `is_dir(p)`, `size(p)`, `modified_ms(p)`, `read(p)`, `write(p, data)`, `append(p, data)`, `remove(p)`, `remove_dir(p)`, `mkdir(p)`, `mkdir_all(p)`, `rename(a, b)`, `copy(src, dst)`, `list_dir(p)`.
+- `std/path`: `join(a, b)`, `filename(p)`, `parent(p)`, `extension(p)`, `stem(p)`, `normalize(p)`, `is_absolute(p)`.
+- `std/env`: `get(name)`, `get_or(name, fallback)`, `set(name, val)`, `current_dir()`, `args(i)`.
+- `std/time`: `now_ms()`, `now_ns()`, `unix_ms()`, `sleep(ms)`, `Instant::now()` / `.elapsed_ms()` / `.elapsed_ns()`.
+- `std/json`: `get(json, key)`, `escape(s)`, `quote(s)`, `url_encode(s)`, `url_decode(s)`.
+- `std/io`: `read_line()`, `stdout_write(s)`, `stderr_write(s)` (plus builtins `println(...)`, `print(...)`).
+- `std/os` / `std/process`: `arch()`, `name()`, `cpu_count()`, `run(cmd)`, `output(cmd)`, `exit(code)`.
+- `std/random` / `std/net` / `std/log`: `next_u64()`, `hex(n)`, `uuid_v4()`, `connect(h, p)`, `recv(fd)`, `send(fd, d)`, `close(fd)`, `info(m)`, `warn(m)`, `failure(m)`, `debug(m)`.
+- `std/testing`: `assert_eq(a, b)`, `assert_eq_str(a, b)`, `assert_true(c, msg)`, `assert_false(c, msg)`, `assert_contains(s, sub)`, `checks()`, `failures()`, `report(name)`.
+
+## 5. Manifest (`arca.toml`) & Lockfile (`arca.lock`)
+```toml
+[package]
+name = "my-app"
+version = "0.2026.12"
+arca = "0.2026.12"
+edition = "2026"
+
+[dependencies]
+arca-web = { path = "../libs/arca-web" }
+my-lib = { git = "https://github.com/org/my-lib.git", tag = "0.2026.12" }
+
+[c_sources]
+files = ["csrc/helper.c"]
+include_dirs = ["csrc"]
+flags = ["-O2"]
+```
+- Git deps auto-clone into `~/.arca/pkg/<name>-<tag>` and generate `arca.lock`. C object caches live in `~/.arca/cache/`.
+
+## 6. CLI & AI Self-Healing Loop
+- `arca check --json <file>`: Returns `[]` (exit 0) or `[{"file","line","col","code","message","hint"}]` (exit 1).
+- `arca fmt <file|dir>`: Canonical 4-space K&R formatter preserving comments and newlines.
+- `arca build <file> [--emit-c|--emit-dts|--embed-dir=DIR|--backend=c|wasm|llvm]`: Compiles to native binary (`build/output`).
+- `arca run <file>` / `arca test <dir>` / `arca lsp`.
+
+## 7. Anti-Hallucination Checklist (Do NOT Write These)
+1. **No Rust macros**: NO `println!("...", x)`, `vec![]`, `format!("...")`. Use `println(x)` or `format("hi {}", x)` from `std/string`.
+2. **No `.` or `::` confusion**: Use `import { fn_name } from "std/fs"` and call `read(p)` directly (or `StructName { ... }` + `instance.method()`). Enum variants use `Enum::Variant`.
+3. **Strings are `const char*` values**: Compare with `s == "ok"`, concatenate with `"a" + "b"`, convert int with `to_string(n)`.
+4. **Error handling**: Use `-> T ! E` with `return fail("msg")` and `?` propagation — do NOT wrap `T ! E` in `try/catch` (`try/catch` is only for `throw`).
+5. **Comments**: Only `// line comments` are valid syntax everywhere. Keep every `.arca` source file <= 400 lines.
