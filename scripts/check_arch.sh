@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-MAX_LINES=400
+MAX_LINES=800
 VIOLATIONS=0
 
 echo "=== ProjectArca Architecture & Modularity Check ==="

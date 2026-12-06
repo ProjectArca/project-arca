@@ -110,7 +110,7 @@ flags = ["-O2"]
 2. **Everything uses `.`**: instance methods (`c.inc(2)`), static constructors (`Server.bind(8080)`, `Database.open(p)`, `Instant.now()`) AND enum variants (`Status.Ok`, `Status.Err(42)`). There is **NO `::` operator** — `Status::Ok` is a parse error. Stdlib functions are imported directly (`import { read } from "std/fs"`).
 3. **Strings are `const char*` values**: Compare with `s == "ok"`, concatenate with `"a" + "b"`, convert int with `to_string(n)`.
 4. **Error handling**: `T ! E` with `return fail("msg")` and `?` propagation is the ONLY official error mechanism (a bare `return "msg"` in a `T ! E` function is also accepted; `fail(...)` is canonical). Do NOT wrap `T ! E` in `try/catch` (`try/catch` is only for `throw`). There is no `Result<T, E>` type.
-5. **Comments & Keywords**: Only `// line comments` are valid syntax everywhere. Avoid reserved keywords like `group` (use `scope` instead). Keep every `.arca` file <= 400 lines.
+5. **Comments & Keywords**: Only `// line comments` are valid syntax everywhere. Avoid reserved keywords like `group` (use `scope` instead). Keep every `.arca` file <= 800 lines.
 
 ## 8. Official Frameworks (`libs/*`, Zero `extern fn` in Apps)
 - **`arca-web`** (`App`, `Router`, `Context`, `JsonBuilder`, `Cors`, `Logger`, `BearerAuth`, `RateLimiter`):
