@@ -196,3 +196,21 @@
 - **14 temuan kerentanan nyata** ditutup (termasuk ASan OOB read `\u` JSON, stack disclosure `urldecode(%ZZ)`, stack overflow parser `256`-depth guard, fuzzer-discovered generic loop DoS `CWE-835`, `--embed-dir` C injection, binary `-fstack-protector-strong`/`-fPIE`/`-D_FORTIFY_SOURCE=2`, `git --` + `arca.lock` SHA verification, HTTP header 16 KB off-by-one/smuggling/CRLF/SSRF, `ArcaKV` 1 MiB cap, `LumbungS3` multipart traversal, `constant_time_eq`/`CRYPTO_memcmp` + JWT `alg:HS256`/`exp`, strict SQL ident, dan Desktop IPC `JSON.parse`).
 - **Fuzzing (`./arca/tests/fuzz/run_fuzz.sh 10`):** `fuzz_json_parser` (`6,689,309` iters), `fuzz_http_parser` (`2,342,393` iters), `fuzz_lexer_parser` (`1,893,160` iters) — **0 crash**.
 - **Regresi Penuh Pasca-Hardening:** `./scripts/check_arch.sh` (**PASS 100%**), `./scripts/check_sec.sh` (**PASS 100%**), `./showcases/tests/run_all.sh` (**10/10 PASS**), dan seluruh **12 E2E test `libs/*`** **PASS 100%**.
+
+---
+
+### S. CR-2027.01-ALL Verification (`APP-IOT-01` & Strict 400-Line Modularity)
+- **Compiler & Modularity Hardening:**
+  - Memecah 4 file Rust pra-eksis yang melebihi 400 baris (`ctype.rs`/`ctype_emit.rs`, `cranelift_codegen.rs`/`cranelift_lower.rs`, `toolchain.rs`/`toolchain_exec.rs`, `cli_integration.rs`/`cli_runtime_tests.rs`), menegakkan `MAX_LINES=400` di `scripts/check_arch.sh`, dan memaksa fail di `scripts/check_sec.sh` bila ada file `.rs`/`.c`/`.arca` > 400 baris.
+  - Memperbaiki inferensi tipe `HirExpr::Member` (`struct_field_types` & `.err`) di `arca-air` sehingga template literal `` `...${struct.str_field}...` `` dan `.err` selalu terketik dengan benar pada backend C dan Cranelift.
+- **Library Enhancements (`arca-web`, `arca-mqtt`):**
+  - `libs/arca-web`: Menambahkan `App.next_timeout(ms)` / `Server.next_request_timeout(ms)` berbasis `kqueue` timeout (`<= 387` baris `http_server.c`).
+  - `libs/arca-mqtt`: Menambahkan `MqttClient.offline_with_lwt(...)`, `.is_connected()`, dan `.publish_bytes(...)` untuk publikasi payload biner CBOR (termasuk byte `0x00`) dan auto-reconnect deterministik.
+- **`showcases/examples/arca-edge` (`0 extern fn`, `<= 400` baris/file) & E2E (`run_edge_e2e.sh`):**
+  - Terintegrasi di `./showcases/tests/run_all.sh` (tahap **11 of 11 PASS**): skenario broker MQTT offline -> Modbus TCP polling + SQLite WAL buffering (`queued_count >= 2`) -> broker MQTT hidup + reconnect + flush payload RFC 8949 CBOR valid + `queued_count` turun ke `0` -> validasi `arca-validate` (`400` vs `200`) + verifikasi penulisan coil ke Modbus slave + mode JSON.
+- **Verification & Benchmark Gates Final (`v0.2026.13`):**
+  - `./scripts/check_arch.sh`: **PASS** (19 crate, `arca-air-eval` ASan+UBSan, `run_std.sh` 5/5, `0` file > 400 baris).
+  - `./scripts/check_sec.sh`: **PASS** (SEC-01..SEC-05 live protocol PoC & modularity gate).
+  - `./showcases/tests/run_all.sh`: **11/11 PASS 100%**.
+  - `./arca/tests/fuzz/run_fuzz.sh 5`: **0 crash** (`fuzz_json_parser` 1.70M, `fuzz_http_parser` 854k, `fuzz_lexer_parser` 616k iters).
+  - `./showcases/benchmarks/run_benchmarks.sh`: warm build **162 ms**, binary **80 KB**, HTTP `c=10` **90,754 RPS**, `c=50` **62,412 RPS** (`p99 = 1.68 ms`, `4.8 MB RSS`), Primes **5 ms**, SHA-256 **74 ms**, SQLite **40/27 ms** (`4.62 MB`), cold start **6.96 ms**.

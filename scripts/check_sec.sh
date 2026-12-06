@@ -12,11 +12,15 @@ while IFS= read -r -d '' f; do
   # Check runtime, libs, showcases, compiler new/updated sources (<= 400 lines)
   lines=$(wc -l < "$f")
   if [ "$lines" -gt 400 ]; then
-    echo "WARN >400 lines ($lines): $f"
+    echo "FAIL >400 lines ($lines): $f"
     BAD_LINES=$((BAD_LINES + 1))
   fi
-done < <(find "$ROOT/libs" "$ROOT/showcases/examples" "$ROOT/arca/library" "$ROOT/arca/crates/arca-backend" "$ROOT/arca/crates/arca-cli" "$ROOT/arca/crates/arca-parser" -type f \( -name '*.rs' -o -name '*.c' -o -name '*.arca' \) -print0)
+done < <(find "$ROOT/libs" "$ROOT/showcases/examples" "$ROOT/arca/library" "$ROOT/arca/crates" -type f \( -name '*.rs' -o -name '*.c' -o -name '*.arca' \) -print0)
 echo "Files >400 lines count: $BAD_LINES"
+if [ "$BAD_LINES" -gt 0 ]; then
+  echo "FAIL: modularity rule (<= 400 lines/file) violated"
+  exit 1
+fi
 
 echo "=== 2. Zero extern fn in App Examples, Benchmarks & Lib Tests ==="
 for d in "$ROOT/showcases/examples" "$ROOT/showcases/benchmarks" "$ROOT/libs"/*/tests; do
