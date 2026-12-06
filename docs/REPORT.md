@@ -145,3 +145,16 @@
   - **Warm Build / Binary:** **241 ms** / **79 KB** (code-gen C deterministik, reachability pruning, cached compiler probe, `bins/` + `objs/` cache).
   - **Compute / Crypto / SQLite:** Primes **5 ms**, SHA-256 **74 ms**, SQLite **31 ms / 20 ms** (`4.59 MB`).
 - **Full Regression Gate:** `./scripts/check_arch.sh` (19 crate, `arca-air-eval` corpus, `run_std.sh` 3/3) dan `./showcases/tests/run_all.sh` (8/8 E2E) PASS 100%.
+
+### O. Track 3 Verification (`CR-2027.03-01` — Cross-Platform Desktop, Cranelift & `arca-native` Dogfooding)
+- **`DESK-01` (`libs/arca-desk` + `arca-modules`/`arca-cli`):**
+  - Dukungan `[c_sources]` bersyarat OS (`files_macos`, `files_linux`, `files_windows`, `flags_*`) teruji di `arca-modules` (20/20 unit+loader tests PASS).
+  - Backend nyata `desk_ipc.c`, `desk_linux.c` (GTK3 + WebKitGTK via dynamic loader), dan `desk_win.c` (Win32 + WebView2 COM bridge) lulus kompilasi bersih `zig cc -target x86_64-linux-gnu` dan `zig cc -target x86_64-windows-gnu` tanpa warning/error, serta `arca-notes` macOS IPC E2E (`notes_ipc_test.sh`) tetap PASS.
+- **`BACK-02` (`arca-backend` Cranelift `--backend=cranelift`):**
+  - Pipeline `AirModule` → `cranelift-object` (`.o`) → link native tanpa melewati compiler C; 8/8 korpus (`01_primitives`, `02_control_flow`, `03_functions`, `04_recursion`, `06_structs`, `16_primes`, `26_template_string`, `27_fn_pointer`) lulus 100% differential parity terhadap backend C dalam `136–204 ms`, beserta `test_cli_cranelift_differential_parity` di `cli_integration.rs` & perbaikan lowering `UnaryOp::Neg` float di `arca-air`.
+- **`APP-02` (`libs/arca-native` + `oris-vector-db` + `forge-ade-proto`):**
+  - **`oris-vector-db` (`0 extern fn`):** REST HTTP server (`arca-web`), SQLite WAL persistence (`arca-sqlite`), `FrameArena` scratch allocation + ARM NEON SIMD cosine similarity (`arca-native`); terverifikasi via `oris_vector_db_test.sh` (upsert, search cosine `0.998618` / `0.993884`, persistensi post-restart).
+  - **`forge-ade-proto` (`0 extern fn`):** 120-frame 60 FPS `Canvas2D` (`clear`, `scissor`, `fill_rect`, `draw_text` rasterizer, `pixel`), `InputLoop` keyboard/cursor dispatch, dan `FrameArena` `O(1)` reset (`used_after_reset: 0`, `peak_bytes: 4096`) terverifikasi via `forge_ade_test.sh`.
+- **Timeout Guard & Verifikasi Akhir:**
+  - Ditambahkan `arca run --timeout=<secs>` / `ARCA_RUN_TIMEOUT_SECS` serta `ARCA_TEST_TIMEOUT_SECS` (default `30s`) di `arca-cli` (`test_cli_run_timeout_guard` PASS exit `124`), serta `run_with_timeout` pada `scripts/check_arch.sh` & `showcases/tests/run_all.sh`.
+  - Setelah seluruh edit final: `DESK_CROSS_PASS`, `./scripts/check_arch.sh` (19 crate, `arca-air-eval`, `run_std.sh`), dan 10/10 tahap `./showcases/tests/run_all.sh` PASS 100%; `./showcases/benchmarks/run_benchmarks.sh` selesai bersih (warm build **52 ms**, binary **79 KB**, cold start median **7.15 ms**, compute **5 ms**, SHA-256 **74 ms**, SQLite **31/20 ms**, HTTP c10 **66.3k RPS** / peak **4.8 MB RSS**).

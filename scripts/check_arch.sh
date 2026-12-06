@@ -55,9 +55,31 @@ fi
 
 echo ""
 echo "=== Core Workspace & Language Test Verification ==="
-(cd "$ROOT_DIR/arca" && cargo test --workspace)
-(cd "$ROOT_DIR/arca" && cargo test -p arca-air-eval)
-"$ROOT_DIR/arca/tests/run_std.sh"
+run_with_timeout() {
+  local secs="$1"
+  shift
+  python3 - "$secs" "$@" <<'PY'
+import os, signal, subprocess, sys
+timeout = int(sys.argv[1])
+cmd = sys.argv[2:]
+p = subprocess.Popen(cmd, start_new_session=True)
+try:
+    sys.exit(p.wait(timeout=timeout))
+except subprocess.TimeoutExpired:
+    try:
+        os.killpg(p.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    sys.stderr.write(f"TIMEOUT: {' '.join(cmd)} exceeded {timeout}s\n")
+    sys.exit(124)
+PY
+}
+
+export ARCA_RUN_TIMEOUT_SECS="${ARCA_RUN_TIMEOUT_SECS:-30}"
+export ARCA_TEST_TIMEOUT_SECS="${ARCA_TEST_TIMEOUT_SECS:-30}"
+run_with_timeout 180 bash -c "cd '$ROOT_DIR/arca' && cargo test --workspace"
+run_with_timeout 120 bash -c "cd '$ROOT_DIR/arca' && cargo test -p arca-air-eval"
+run_with_timeout 60 "$ROOT_DIR/arca/tests/run_std.sh"
 
 echo ""
 echo "=== ALL ARCHITECTURE & CORE CHECKS PASSED ==="

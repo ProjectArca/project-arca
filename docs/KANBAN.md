@@ -5,6 +5,7 @@
 ---
 
 ## Done (Selesai & Terverifikasi)
+- [x] **CR-2027.03-01 (`DESK-01`, `BACK-02`, `APP-02` — Track 3 Ecosystem Completion):** Cross-platform `libs/arca-desk` (`desk_ipc.c`, `desk_linux.c` WebKitGTK, `desk_win.c` WebView2 COM, OS-conditional `[c_sources]` via `arca-modules`), Cranelift native backend (`--backend=cranelift`, 136–204 ms, 8/8 corpus parity), & `arca-native` dogfooding (`oris-vector-db` NEON cosine + `FrameArena` + SQLite persistence, `forge-ade-proto` 120-frame 60-FPS O(1) `FrameArena` reset + `Canvas2D` text/rect + `InputLoop`, `0 extern fn`) — `arca`, `arca-desk`, `arca-native`, `showcases`, `project-arca`
 - [x] **CR-2027.02-01 & CR-2027.02-02 (Track 2 Performance Optimization):** `arca-web` multi-core `SO_REUSEPORT` (`119,073 RPS` @c50, `p99=0.81ms`, `4.73 MB RSS`, lazy `dlopen` TLS + lazy worker scale-up → `3.81ms` cold start), deterministic codegen + reachability pruning + cached compiler probe (`241ms` warm build, `79 KB` binary), `mem2reg` + DCE + `Instant` ns (`5ms` primes 200k, `74ms` SHA-256) — `arca`, `arca-web`, `showcases`, `project-arca`
 - [x] **CR-2027.01-02 (Track 1 Hardening & Full Dogfooding):** Penegakan `let mut` (`E0213`), *exhaustiveness check* `match enum` (`E0214`), dogfooding `lumbung-s3`, `my-ai-router`, & `arca-kv`, serta verifikasi 100% blok `docs/LANGUAGE_GUIDE.md` via `arca check --json` — `arca`, `showcases`, `project-arca`
 - [x] **CR-2027.01-01 (`SPEC-01`, `LANG-05`, `LANG-06`, `LANG-07`, `APP-REFACTOR`):** Language Ergonomics Upgrade & Spec Alignment — sinkronisasi `LANGUAGE_GUIDE.md` & `llms.txt` (`.` untuk enum/method, `let mut`, tanpa `;`, `T ! E`), `fn main() -> i32 ! string` / `void ! string`, compound assignment (`+=`, `-=`, `*=`, `/=`), match enum payload destructuring, backtick template literals `` `...${expr}...` ``, first-class function pointers `fn(A, B) -> R`, `arca-web` `get_fn`/`serve`/`dispatch_fn`, & adopsi di `http_api`, `kilat-js`, `compute_crypto`, `sqlite_io` — `arca`, `arca-web`, `showcases`, `project-arca`
@@ -39,6 +40,4 @@
 ---
 
 ## Todo (Sprint Berikutnya)
-- [ ] **DESK-01:** Implementasi `desk_linux.c` (WebKitGTK) & `desk_win.c` (WebView2) di `arca-desk`
-- [ ] **BACK-02:** Cranelift fast dev backend (`< 1 detik` build) di `arca-backend`
-- [ ] **APP-02:** Eksperimen `ForgeADE` native & `oris-vector-db` di atas `arca-native`
+- Seluruh milestone `v0.2027` (Track 1–3) selesai dan terverifikasi 100%.
