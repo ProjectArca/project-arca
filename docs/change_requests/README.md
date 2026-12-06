@@ -15,4 +15,4 @@ Daftar seluruh dokumen Change Request (CR) resmi **ProjectArca**:
 | `CR-2027.02-01` (Batch A) | [`cr_2027_02_01_ecosystem_batch_a.md`](./cr_2027_02_01_ecosystem_batch_a.md) | Backend Ecosystem (`std/regex`, `std/{env,time,log}`, `arca-pg`, `arca-redis`, `arca-validate`, WS) | Done |
 | `CR-2027.02-01` (Batch B) | [`cr_2027_02_01_ecosystem_batch_b.md`](./cr_2027_02_01_ecosystem_batch_b.md) | IoT & Embedded Ecosystem (`std/bytes`, `arca-cbor`, `arca-mqtt`, `arca-serial`, `arca-hw`, `arca-modbus`, `arca-hal`) | Done |
 | `CR-2027.02-SEC-01` | [`cr_2027_02_sec_01.md`](./cr_2027_02_sec_01.md) | Offensive Security Audit, 14 CVE/CWE Fixes, PoC Regression Suite & 3 Fuzzers | Done |
-| `CR-2027.01-ALL` | [`cr_2027_01_all.md`](./cr_2027_01_all.md) | Gabungan Track 1 + Track 2 (Done) + **Fase 3 (`APP-IOT-01`: `ArcaEdge` IoT Gateway Showcase)** | Fase 1–2 Done / Fase 3 Todo |
+| `CR-2027.01-ALL` | [`cr_2027_01_all.md`](./cr_2027_01_all.md) | Gabungan Track 1 + Track 2 + **Fase 3 (`APP-IOT-01`: `ArcaEdge` IoT Gateway Showcase)** | Done |
