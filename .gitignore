@@ -1,9 +1,16 @@
 .DS_Store
 .forge/
+.impeccable/
 arca/
 libs/
 showcases/
 apps/
 target/
 build/
-data/
+/data/
+.wrangler/
+*.tsbuildinfo
+node_modules/
+web/node_modules/
+web/dist/
+

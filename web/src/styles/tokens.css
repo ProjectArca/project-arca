@@ -1,0 +1,67 @@
+:root {
+  --bg-stone: #f6f5f2;
+  --bg-stone-alt: #eceae4;
+  --bg-white: #fcfcfa;
+  --ink-carbon: #141619;
+  --ink-muted: #4b5058;
+  --ink-faint: #676c75;
+  --rule-hairline: #d5d2ca;
+  --rule-strong: #141619;
+
+  --accent-vermilion: #c83e2b;
+  --accent-vermilion-soft: #fae8e5;
+  --accent-cobalt: #1d4ed8;
+
+  --slab-bg: #111318;
+  --slab-panel: #171a21;
+  --slab-border: #272c36;
+  --slab-ink: #e5e8ef;
+  --slab-muted: #939ba8;
+
+  --font-display: 'Schibsted Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: 'Source Sans 3', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --radius-sharp: 2px;
+  --radius-control: 4px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--bg-stone);
+  color: var(--ink-carbon);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  margin: 0;
+  background: radial-gradient(circle at 8% 4%, #faf9f6 0%, var(--bg-stone) 55%, var(--bg-stone-alt) 100%);
+  color: var(--ink-carbon);
+}
+
+::selection {
+  background-color: var(--accent-vermilion);
+  color: #ffffff;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-cobalt);
+  outline-offset: 2px;
+}
+
+code,
+pre,
+textarea,
+.tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
