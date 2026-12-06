@@ -6,6 +6,10 @@
 
 ## Done (Selesai & Terverifikasi)
 - [x] **DOC-01:** Finalisasi dokumentasi lengkap di `docs/` & sinkronisasi `.forge/board_tasks.json` — `project-arca`
+- [x] **PKG-01:** Git dependency fetcher otomatis (`~/.arca/pkg`), transitive `[c_sources]`, & `arca.lock` — `arca` (`08a15f5`)
+- [x] **LANG-03:** Postfix `?` error propagation operator & `fail()` disambiguation — `arca` (`71cccd0`)
+- [x] **AUDIT-01:** Audit `leaks` pada `mini-lumbung` setelah 1.000 concurrent requests (0 leaks) — `showcases` (`eb2fd9c`)
+- [x] **APP-01:** Porting MVP `LumbungS3` (`arca-web` + `arca-sqlite` + `arca-crypto` via `arca.toml` Git deps) — `showcases`
 - [x] **CORE-01:** Audit C codegen (`-fno-strict-aliasing -fwrapv`, `#line` directives) — `arca` (`db1593b`)
 - [x] **CORE-02:** Deteksi `zig cc`, `arca.toml` (`[c_sources]`, `git` deps), ZeroVer `0.2026.12`, `~/.arca/cache` + auto-trim — `arca` (`200eaba`, `131ac1e`)
 - [x] **LANG-01:** Error Union types (`T ! E`) end-to-end di parser, typechecker, dan C backend — `arca` (`c6e6653`)
@@ -24,8 +28,6 @@
 ---
 
 ## Todo (Sprint Berikutnya)
-- [ ] **PKG-01:** Git dependency fetcher otomatis (`git clone` ke `~/.arca/pkg`) di `arca-pkg`
 - [ ] **DESK-01:** Implementasi `desk_linux.c` (WebKitGTK) & `desk_win.c` (WebView2) di `arca-desk`
 - [ ] **BACK-02:** Cranelift fast dev backend (`< 1 detik` build) di `arca-backend`
-- [ ] **APP-01:** Porting `LumbungS3` & `TiraData` penuh di atas `arca-web` + `arca-sqlite`
 - [ ] **APP-02:** Eksperimen `ForgeADE` native & `oris-vector-db` di atas `arca-native`

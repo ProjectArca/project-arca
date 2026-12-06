@@ -49,3 +49,9 @@
 ### E. `arca-notes` Desktop IPC Round-Trip (`notes_ipc_test.sh`)
 - `save_note` → `list_notes` → `delete_note` → verifikasi `sqlite3` count = `0`: **PASS**.
 - Linkage binary terverifikasi via `otool -L`: `Cocoa.framework`, `WebKit.framework`, `AppKit.framework`.
+
+### F. CR-2026.12-02 Verification (`CR-01` – `CR-04`)
+- **`CR-01` (`PKG-01`):** `test_cli_git_dependency_fetch_and_lockfile` PASS; `arca build` otomatis meng-clone dependency Git ke `~/.arca/pkg/`, menulis `arca.lock`, dan meng-link `[c_sources]` + linker flags transitif.
+- **`CR-02` (`LANG-03`):** Postfix `?` & `fail()` lulus di `lang_features.arca` dan `cargo test --workspace`.
+- **`CR-03` (`AUDIT-01`):** `leaks` macOS setelah 1.000 concurrent requests pada `mini-lumbung`: `3500 nodes malloced for 468 KB`, **`0 leaks for 0 total leaked bytes`** (kenaikan RSS murni dari SQLite WAL page cache).
+- **`CR-04` (`APP-01`):** `lumbung_s3_test.sh` PASS (`PUT /my-bucket`, `GET /`, `PUT /my-bucket/hello.txt`, `GET` SHA-256 `07e77684...` identik dengan `shasum -a 256`, `DELETE`, `sqlite3` count = `0`).

@@ -113,13 +113,18 @@ fn use_dyn_signer(s: dyn Signer) -> string {
 
 ---
 
-## 6. Error Handling (`T ! E`, `try`/`catch`, `defer`)
+## 6. Error Handling (`T ! E`, `?`, `fail()`, `try`/`catch`, `defer`)
 ```arca
 fn divide(a: i64, b: i64) -> i64 ! string {
     if b == 0 {
-        return "division by zero";
+        return fail("division by zero"); // atau langsung return "division by zero"
     }
     return a / b;
+}
+
+fn compute(a: i64, b: i64) -> i64 ! string {
+    let res = divide(a, b)?; // propagasi error otomatis jika gagal
+    return res * 2;
 }
 
 fn run_safe() {
