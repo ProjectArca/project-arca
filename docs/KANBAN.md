@@ -43,4 +43,4 @@
 ---
 
 ## Todo (Sprint Berikutnya)
-- Semua task pada **CR-2027.02-01 (Batch A & B)** dan **CR-2027.02-SEC-01** telah selesai & terverifikasi.
+- [ ] **APP-IOT-01 (`CR-2027.01-ALL` Fase 3 — `ArcaEdge`):** Industrial Edge IoT Gateway showcase di `showcases/examples/arca-edge` (CLI `arca-cli-kit`, Modbus polling `arca-modbus`+`arca-serial`+`std/bytes`, store-and-forward SQLite WAL, telemetry MQTT+CBOR/JSON `arca-mqtt`+`arca-cbor`, HTTP API fn-pointer `arca-web` + `arca-validate`, `0 extern fn`, `<= 400` baris/file, + E2E `showcases/tests/run_edge_e2e.sh` + benchmark refresh). *(Catatan: Fase 1 `v0.2027.01` & Fase 2 `v0.2027.02` pada [`cr_2027_01_all.md`](./change_requests/cr_2027_01_all.md) sudah selesai di `CR-2027.01-01/02` dan `CR-2027.02-01/02`.)*
