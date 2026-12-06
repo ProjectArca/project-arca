@@ -6,7 +6,7 @@ Golden rule for AI Agents: NEVER hallucinate syntax, NEVER emit `extern fn` in a
 - Functions: `fn add(a: i64, b: i64) -> i64 { a + b }` (last expression is implicit return; explicit `return expr` works).
 - Function pointers: `fn(A, B) -> R` as parameters/variables (`let f: fn(i32) -> i32 = double_val; f(21)`).
 - Entry point: `fn main() { ... }`, `fn main() -> i32 { ... }`, `fn main() -> i32 ! string { ... }`, or `fn main() -> void ! string { ... }` (`?` works directly in `main`, printing `ERROR: <err>` to stderr and exiting 1 on error).
-- Variables: `let x = 10`, `let x: i64 = 10`, `let mut count: i64 = 0`, `const MAX = 100`. Compound assignment `+=`, `-=`, `*=`, `/=` supported (and `+=` for string concatenation). ALWAYS write `let mut` for variables that are reassigned (canonical style; the compiler does not enforce it yet, but never rely on plain `let` for mutated values).
+- Variables: `let x = 10`, `let x: i64 = 10`, `let mut count: i64 = 0`, `const MAX = 100`. Compound assignment `+=`, `-=`, `*=`, `/=` supported (and `+=` for string concatenation). `let mut` is **enforced** by the typechecker (`E0213` on reassigning immutable `let`).
 - No semicolons in canonical style (the parser accepts `;` as an optional separator, e.g. two statements on one line — `arca fmt` removes them).
 - Primitive types: `i8`, `i16`, `i32`, `i64`, `u8`, `u16`, `u32`, `u64`, `f32`, `f64`, `bool`, `string`, `char`, `void`.
 - Native string ops & template literals: `+` / `+=` concatenate strings; `==` and `!=` compare string contents by value; backtick template strings `` `{"ms":${ms},"ok":${ok}}` `` interpolate `string`/`i32`/`i64`/`f64`/`bool` without escaping `"`.
@@ -25,7 +25,7 @@ Golden rule for AI Agents: NEVER hallucinate syntax, NEVER emit `extern fn` in a
   extend Bot { fn greet(self) -> string { "Hi " + self.name } }
   fn say(g: dyn Greeter) { println(g.greet()) }
   ```
-- Enums & Match — variant access uses a DOT (`.`), payloads destructure in patterns, `_` is the wildcard:
+- Enums & Match — variant access uses a DOT (`.`), payloads destructure in patterns, `_` is the wildcard, and `match` on an `enum` must be exhaustive (`E0214` if variants are missing without `_`):
   ```arca
   enum Status { Ok, Err(i32) }
   match s {

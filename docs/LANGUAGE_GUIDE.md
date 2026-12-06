@@ -36,10 +36,9 @@ fn main() -> i32 {
     0
 }
 ```
-- `let mut` adalah **gaya kanonik** untuk setiap variabel yang nilainya diubah (formatter dan seluruh kode resmi memakainya).
+- `let mut` **wajib** untuk setiap variabel yang nilainya diubah (reassignment pada `let` tanpa `mut` ditolak typechecker dengan kode `E0213`).
 - Operator compound assignment `+=`, `-=`, `*=`, `/=` didukung untuk numerik dan `+=` untuk konkatenasi `string`.
 - Template literal backtick `` `...${expr}...` `` menginterpolasi ekspresi `string`/`i32`/`i64`/`f64`/`bool` tanpa perlu escape tanda kutip ganda `"` di dalam JSON.
-- Catatan kejujuran: compiler `v0.2026.12` saat ini belum menolak reassignment pada `let` tanpa `mut`, tetapi jangan andalkan itu — tulis selalu `let mut`.
 - Semicolon `;` **tidak dipakai** dalam gaya kanonik (opsional, hanya bila dua statement berada di satu baris).
 
 ---
@@ -100,6 +99,7 @@ fn check_status(s: Status) -> i32 {
 - **Tidak ada operator `::` di Arca.** Pola `Status::Ok` akan ditolak parser.
 - Varian dengan payload (`Err(i32)`) bisa di-destructure langsung di pola `match`: `Status.Err(code) => code`.
 - Arm `_ => ...` (wildcard) dan trailing comma didukung.
+- `match` pada `enum` wajib **exhaustive** (mencakup seluruh varian atau menyertakan arm `_ => ...`; jika tidak, typechecker menolak dengan `E0214`).
 
 ---
 
