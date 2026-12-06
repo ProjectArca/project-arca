@@ -11,4 +11,5 @@ Selamat datang di pusat dokumentasi resmi **ProjectArca**.
 | [KANBAN.md](./KANBAN.md) | Papan Kanban task manager proyek (tersinkronisasi dengan `.forge/board_tasks.json`). |
 | [LANGUAGE_GUIDE.md](./LANGUAGE_GUIDE.md) | Referensi lengkap bahasa & sintaks Arca (tipe, fungsi, error union, interface, concurrency, FFI). |
 | [MODULES_AND_IMPORTS.md](./MODULES_AND_IMPORTS.md) | Panduan `import`, `export`, sistem modul, `arca.toml`, `[c_sources]`, Global Cache, & CLI. |
-| [llms.txt](./llms.txt) | Panduan padat (~105 baris) ramah AI Agent: grammar, stdlib, CLI `--json`, & aturan anti-halusinasi. |
+| [llms.txt](./llms.txt) | Panduan padat AI Agent: grammar, stdlib (`regex`/`env`/`time`/`log`), official frameworks (`arca-web`, `arca-sqlite`, `arca-pg`, `arca-redis`, `arca-validate`, `arca-cli-kit`), CLI `--json`, & aturan anti-halusinasi. |
+| [KANBAN.md](./KANBAN.md) | Papan Kanban termasuk status **CR-2027.02-01 Batch A (Done)** & **Batch B IoT (Todo)**. |

@@ -158,3 +158,19 @@
 - **Timeout Guard & Verifikasi Akhir:**
   - Ditambahkan `arca run --timeout=<secs>` / `ARCA_RUN_TIMEOUT_SECS` serta `ARCA_TEST_TIMEOUT_SECS` (default `30s`) di `arca-cli` (`test_cli_run_timeout_guard` PASS exit `124`), serta `run_with_timeout` pada `scripts/check_arch.sh` & `showcases/tests/run_all.sh`.
   - Setelah seluruh edit final: `DESK_CROSS_PASS`, `./scripts/check_arch.sh` (19 crate, `arca-air-eval`, `run_std.sh`), dan 10/10 tahap `./showcases/tests/run_all.sh` PASS 100%; `./showcases/benchmarks/run_benchmarks.sh` selesai bersih (warm build **52 ms**, binary **79 KB**, cold start median **7.15 ms**, compute **5 ms**, SHA-256 **74 ms**, SQLite **31/20 ms**, HTTP c10 **66.3k RPS** / peak **4.8 MB RSS**).
+
+---
+
+### P. CR-2027.02-01 Batch A Verification (`STD-02`, `LIB-PG`, `LIB-REDIS`, `LIB-VAL`, `WEB-WS`)
+- **`CR-01` (`STD-02` — `arca`):**
+  - Ditambahkan `library/std/regex.arca` + `library/runtime/arca_regex.c` (`233` baris, POSIX ERE + normalisasi `\d`/`\w`/`\s` linear-time: `Regex.compile`, `.is_match`, `.find`, `.replace_all`, `.free`), plus upgrade `std/env.load_dotenv`, `std/time.{format_iso8601,parse_iso8601}` (`library/runtime/arca_std_ext.c`, `228` baris), dan `std/log.{info_json,warn_json,error_json}`. Terverifikasi di `./arca/tests/run_std.sh` (**4 of 4 passed**, termasuk `regex_env_time_log`).
+- **`CR-02` (`LIB-PG` — `libs/arca-pg`):**
+  - C shim modular `pg_shim.c` (`318` baris, dynamic `dlopen` `libpq.5.dylib`/`libpq.so.5`), `pg_pool.c` (`112` baris, pool + tx), `pg_builder.c` (`214` baris, placeholder `$1, $2, ...`), serta `src/{lib,result,tx,query,migrator,dsn}.arca` (`50–95` baris/file). `./libs/arca-pg/tests/run_pg_e2e.sh` PASS (**10 checks, 0 failed**, `0 extern fn`; live server test otomatis skip bersih saat `PG_TEST_DSN` belum diset).
+- **`CR-03` (`LIB-REDIS` — `libs/arca-redis`):**
+  - Client RESP2 pure Arca di atas `std/net` (`src/resp.arca` `111` baris + `src/lib.arca` `98` baris: `PING`, `GET`, `SET`, `SET_EX`, `DEL`, `INCR`, `EXISTS`, `PUBLISH`, `SUBSCRIBE`). `./libs/arca-redis/tests/run_redis_e2e.sh` menembak server `ArcaKV` langsung dan PASS (**15 checks, 0 failed**, `0 extern fn`).
+- **`CR-04` (`LIB-VAL` & `WEB-WS` — `libs/arca-validate`, `libs/arca-web`):**
+  - `libs/arca-validate` (`src/lib.arca` `151` baris, `0` C code): `Schema.object()`, `.field_str`, `.field_i64`, `.field_email`, `.field_bool`, `.field_regex`, `.validate(json_str)` PASS (**6 checks, 0 failed**, `0 extern fn`).
+  - `libs/arca-web`: RFC 6455 WebSocket (`csrc/ws.c` `306` baris, `SHA-1` + `Base64`, auto `Pong`, thread-safe slot table + `src/ws.arca` `50` baris + `ctx.upgrade_ws()`). `./libs/arca-web/tests/run_web_e2e.sh` PASS termasuk handshake `101`, Ping/Pong, echo text, dan close frame (`0 extern fn`).
+- **Full Batch A Regression & Modularity Gate:**
+  - Seluruh file baru/terubah Batch A tercatat `<= 355` baris/file, `0 extern fn` di seluruh `libs/*/tests/*.arca` dan `showcases/`.
+  - `./scripts/check_arch.sh` (19 crate, `arca-air-eval`, `run_std.sh` 4/4) dan `./showcases/tests/run_all.sh` (10/10 tahap) **PASS 100%**.
