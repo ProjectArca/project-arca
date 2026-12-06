@@ -174,3 +174,25 @@
 - **Full Batch A Regression & Modularity Gate:**
   - Seluruh file baru/terubah Batch A tercatat `<= 355` baris/file, `0 extern fn` di seluruh `libs/*/tests/*.arca` dan `showcases/`.
   - `./scripts/check_arch.sh` (19 crate, `arca-air-eval`, `run_std.sh` 4/4) dan `./showcases/tests/run_all.sh` (10/10 tahap) **PASS 100%**.
+
+---
+
+### Q. CR-2027.02-01 Batch B Verification (`CR-05` .. `CR-09` — IoT & Embedded Ecosystem)
+- **`CR-05` (`IOT-BYTES` — `arca`, `libs/arca-cbor`):**
+  - `library/std/bytes.arca` + `library/runtime/arca_bytes.c`: `ByteBuf` (BE/LE 8/16/32-bit, IEEE-754 `f32`/`f64`, hex codec), `crc16_modbus` (`0x4B37`), dan `crc32` (`0xCBF43926`) — terverifikasi di `./arca/tests/run_std.sh` (**5 of 5 passed**).
+  - `libs/arca-cbor`: codec RFC 8949 via `csrc/cbor_shim.c` — `./libs/arca-cbor/tests/run_cbor_e2e.sh` **PASS (`12 checks, 0 failed`, `0 extern fn`)**.
+- **`CR-06` (`IOT-MQTT` — `libs/arca-mqtt`):**
+  - Client MQTT v3.1.1/v5.0 dengan transport biner aman (`csrc/mqtt_net.c` + TLS `dlopen libssl`), LWT, QoS 0/1 (`PUBACK`), `PINGREQ`/`PINGRESP`, dan `reconnect()` — diuji langsung terhadap broker TCP loop di `./libs/arca-mqtt/tests/run_mqtt_e2e.sh`: **PASS (`11 checks, 0 failed`, `0 extern fn`)**.
+- **`CR-07` (`IOT-SERIAL` — `libs/arca-serial`):**
+  - Driver UART POSIX `termios` (`csrc/serial_posix.c`) & Win32 `CreateFileA`/`DCB`/`COMMTIMEOUTS` (`csrc/serial_win.c` terkompilasi bersih via `zig cc -target x86_64-windows-gnu`) — diuji langsung via POSIX PTY loopback (`pty.openpty()`) di `./libs/arca-serial/tests/run_serial_e2e.sh`: **PASS (`5 checks, 0 failed`, `0 extern fn`)**.
+- **`CR-08` (`IOT-HW` & `IOT-MODBUS` — `libs/arca-hw`, `libs/arca-modbus`):**
+  - `libs/arca-hw`: ioctl driver Linux asli `<linux/gpio.h>` v2, `<linux/i2c-dev.h>` / `<linux/i2c.h>`, dan `<linux/spi/spidev.h>` (`csrc/hw_linux.c` terkompilasi bersih `-Wall -Wextra -Werror` via `zig cc` untuk `x86_64-linux-gnu` dan `aarch64-linux-gnu`; non-Linux mengembalikan error kapabilitas OS eksplisit) — `./libs/arca-hw/tests/run_hw_e2e.sh` **PASS (`4 checks, 0 failed`)**.
+  - `libs/arca-modbus`: Modbus TCP (MBAP) & Modbus RTU (`crc16_modbus`, exception `0x83`) — KAT `010300000002c40b` & live TCP slave E2E di `./libs/arca-modbus/tests/run_modbus_e2e.sh`: **PASS (`5 checks, 0 failed`)**.
+- **`CR-09` (`IOT-HAL` — `libs/arca-hal`):**
+  - 6 trait `--no-std` (`DigitalOutput`, `DigitalInput`, `I2c`, `Spi`, `Uart`, `Delay`) + driver integer murni SHT31 & BME280 (`src/sensors.arca`) — lolos `arca build --no-std --emit-c` (0 `arca_runtime.h`, 0 `malloc`, `0 extern fn`), dikompilasi `zig cc -ffreestanding -O2`, dan dieksekusi di `./libs/arca-hal/tests/run_hal_e2e.sh`: **PASS**.
+
+### R. CR-2027.02-SEC-01 Verification (`SEC-01` .. `SEC-06` — Audit Keamanan & Hardening)
+- Laporan temuan lengkap, PoC sebelum/sesudah, dan klasifikasi CWE/CVSS v3.1 terdokumentasi di [`docs/SECURITY_AUDIT.md`](./SECURITY_AUDIT.md) dan [`SECURITY.md`](../SECURITY.md).
+- **14 temuan kerentanan nyata** ditutup (termasuk ASan OOB read `\u` JSON, stack disclosure `urldecode(%ZZ)`, stack overflow parser `256`-depth guard, fuzzer-discovered generic loop DoS `CWE-835`, `--embed-dir` C injection, binary `-fstack-protector-strong`/`-fPIE`/`-D_FORTIFY_SOURCE=2`, `git --` + `arca.lock` SHA verification, HTTP header 16 KB off-by-one/smuggling/CRLF/SSRF, `ArcaKV` 1 MiB cap, `LumbungS3` multipart traversal, `constant_time_eq`/`CRYPTO_memcmp` + JWT `alg:HS256`/`exp`, strict SQL ident, dan Desktop IPC `JSON.parse`).
+- **Fuzzing (`./arca/tests/fuzz/run_fuzz.sh 10`):** `fuzz_json_parser` (`6,689,309` iters), `fuzz_http_parser` (`2,342,393` iters), `fuzz_lexer_parser` (`1,893,160` iters) — **0 crash**.
+- **Regresi Penuh Pasca-Hardening:** `./scripts/check_arch.sh` (**PASS 100%**), `./scripts/check_sec.sh` (**PASS 100%**), `./showcases/tests/run_all.sh` (**10/10 PASS**), dan seluruh **12 E2E test `libs/*`** **PASS 100%**.

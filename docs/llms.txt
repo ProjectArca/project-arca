@@ -76,7 +76,7 @@ Golden rule for AI Agents: NEVER hallucinate syntax, NEVER emit `extern fn` in a
 - `std/json`: `get(json, key)`, `escape(s)`, `quote(s)`, `url_encode(s)`, `url_decode(s)`.
 - `std/io`: `read_line()`, `stdout_write(s)`, `stderr_write(s)` (plus builtins `println(...)`, `print(...)`).
 - `std/os` / `std/process`: `arch()`, `name()`, `cpu_count()`, `run(cmd)`, `output(cmd)`, `exit(code)`.
-- `std/random` / `std/net` / `std/log`: `next_u64()`, `hex(n)`, `uuid_v4()`, `connect(h, p)`, `recv(fd)`, `send(fd, d)`, `close(fd)`, `info(m)`, `warn(m)`, `failure(m)`, `debug(m)`, `info_json(msg, fields_json)`, `warn_json(msg, fields_json)`, `error_json(msg, fields_json)`.
+- `std/random` / `std/net` / `std/bytes` / `std/log`: `next_u64()`, `hex(n)`, `uuid_v4()`, `TcpListener`, `connect`/`recv`/`send`/`close`, `ByteBuf.new()`/`.from_hex(hx)`/`.write_u16_be(v)`/`.read_f32_le()`, `crc16_modbus(buf)`, `crc32(buf)`, `info_json`/`warn_json`/`error_json`.
 - `std/testing`: `assert_eq(a, b)`, `assert_eq_str(a, b)`, `assert_true(c, msg)`, `assert_false(c, msg)`, `assert_contains(s, sub)`, `checks()`, `failures()`, `report(name)`.
 
 ## 5. Manifest (`arca.toml`) & Lockfile (`arca.lock`)
@@ -135,3 +135,6 @@ flags = ["-O2"]
   - `let app = CliApp.new("name", "0.1.0", "desc")`; `.flag_str(long, short, req, def, desc)`, `.flag_i32(...)`, `.flag_bool(long, short, desc)`, `.arg(name, req, desc)`.
   - Subcommands: `let sub = app.command("serve", "desc"); sub.flag_i32("port", "p", false, 8080, "Port"); sub.arg("db", true, "DB")`.
   - Parse OS argv: `if !app.parse_os()? { return 0 }` (`false` = `--help`/`--version` printed -> exit 0); read `app.subcommand()`, `app.get_str(k)`, `app.get_i32(k)`, `app.get_bool(k)`, `app.pos(i)`, `app.free()`.
+- **`arca-crypto`** (`sha256_hex`, `hmac_sha256_hex`, `jwt_verify_hs256`, `constant_time_eq`, `uuid_v4`, `random_hex`, `Aes256Gcm`): ALWAYS use `constant_time_eq(a, b)` for secret/token comparison.
+- **`arca-cbor` / `arca-mqtt` / `arca-serial` / `arca-hw` / `arca-modbus` / `arca-hal` (IoT & Embedded):**
+  - `CborDoc.new()` (RFC 8949), `MqttClient.connect(h, p, id)`/`.connect_with_lwt(...)`/`.subscribe`/`.publish`/`.poll`, `SerialPort.open(tty, baud)`, `GpioPin` / `I2cBus` / `SpiBus` (Linux `/dev/*`), `ModbusTcp.connect(h, p)` / `ModbusRtu.new(port, ms)`, and `--no-std` `interface DigitalOutput`/`DigitalInput`/`I2c`/`Spi`/`Uart`/`Delay` + `arca-hal/sensors` (`sht31_decode`, `bme280_decode_adc20`).
