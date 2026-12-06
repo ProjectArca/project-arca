@@ -1,6 +1,7 @@
 # Arca Language & Syntax Reference (`v0.2026.12`)
 
 Arca menggabungkan ergonomi ala **TypeScript & Go** dengan kompilasi statis ke **C / Native / WASM** tanpa Garbage Collector.
+Dokumen ini selaras 100% dengan perilaku compiler yang terverifikasi (`arca check --json` pada setiap contoh) dan dengan output `arca fmt`.
 
 ---
 
@@ -11,27 +12,37 @@ Arca menggabungkan ergonomi ala **TypeScript & Go** dengan kompilasi statis ke *
 | Integer Tak-Bertanda | `u8`, `u16`, `u32`, `u64` | Dipetakan langsung ke `uint8_t`..`uint64_t` |
 | Floating-Point | `f32`, `f64` | `float`, `double` IEEE-754 |
 | Lainnya | `bool`, `char`, `string`, `void` | `string` = `const char*` C ABI compatible |
-| Komposit | `[T]`, `Option<T>`, `Result<T, E>` | Array, opsional, dan hasil |
-| Error Union | `T ! E` | Nilai sukses `T` atau error `E` (`ArcaErrorUnion`) |
+| Komposit | `[T]`, `Option<T>` | Array dan opsional |
+| Enum | `enum Name { A, B(T) }` | Varian tanpa payload di-erase ke `i32`; varian ber-payload membawa nilainya |
+| Error Union | `T ! E` | Nilai sukses `T` atau error `E` — **satu-satunya mekanisme error resmi** |
 | Referensi / Pointer | `ref<T>`, `ptr<T>` | Referensi tercek escape & pointer eksplisit |
 | Dynamic Trait | `dyn InterfaceName` | Fat pointer `{ void* data; void* vtable; }` |
+
+> **Tidak ada `Result<T, E>` di Arca.** Penanganan error memakai error union `T ! E` dengan `?` dan `fail(...)` (Bagian 6). `try`/`catch` hanya untuk alur eksepsional berbasis `throw`.
 
 ---
 
 ## 2. Variabel & Konstanta
 ```arca
-let x = 42;             // inferensi tipe
-let y: i64 = 100;       // anotasi tipe eksplisit
-const MAX_CONN = 1024;  // konstanta
-x = x + 1;              // reassignment variabel lokal
+fn main() -> i32 {
+    let x = 42              // inferensi tipe
+    let mut count: i64 = 100  // anotasi tipe eksplisit
+    let mut y = x           // `mut` wajib untuk variabel yang akan di-reassign (gaya kanonik)
+    const MAX_CONN = 1024   // konstanta
+    y = y + 1               // reassignment hanya pada `let mut`
+    0
+}
 ```
+- `let mut` adalah **gaya kanonik** untuk setiap variabel yang nilainya diubah (formatter dan seluruh kode resmi memakainya).
+- Catatan kejujuran: compiler `v0.2026.12` saat ini belum menolak reassignment pada `let` tanpa `mut`, tetapi jangan andalkan itu — tulis selalu `let mut`.
+- Semicolon `;` **tidak dipakai** dalam gaya kanonik (opsional, hanya bila dua statement berada di satu baris).
 
 ---
 
 ## 3. Fungsi & Control Flow
 ```arca
 fn add(a: i64, b: i64) -> i64 {
-    return a + b;
+    return a + b
 }
 
 fn classify(n: i32) -> i32 {
@@ -39,20 +50,19 @@ fn classify(n: i32) -> i32 {
 }
 
 fn loops() {
-    let i = 0;
+    let mut i = 0
     while i < 5 {
-        i = i + 1;
-    }
-
-    for j in 0..10 {
-        println(j);
+        i = i + 1
     }
 
     loop {
-        break;
+        if i >= 10 { break }
+        i = i + 1
     }
 }
 ```
+- Statement terakhir dari sebuah blok adalah nilai kembalian implisit; `return expr` tetap valid.
+- **Tidak ada loop `for x in range`.** Gunakan `while` atau `loop` + `break`/`continue`.
 
 ---
 
@@ -76,11 +86,15 @@ enum Status {
 
 fn check_status(s: Status) -> i32 {
     match s {
-        Status::Ok => 1,
-        _ => 0,
+        Status.Ok => 1,
+        Status.Err(code) => code,
     }
 }
 ```
+- **Akses varian enum memakai titik (`.`)** — sama seperti method static: `Status.Ok`, `Status.Err(42)`.
+- **Tidak ada operator `::` di Arca.** Pola `Status::Ok` akan ditolak parser.
+- Varian dengan payload (`Err(i32)`) bisa di-destructure langsung di pola `match`: `Status.Err(code) => code`.
+- Arm `_ => ...` (wildcard) dan trailing comma didukung.
 
 ---
 
@@ -110,6 +124,7 @@ fn use_dyn_signer(s: dyn Signer) -> string {
     s.algorithm()
 }
 ```
+- Pemanggilan: method instance maupun constructor static keduanya memakai `.` (`Database.open(path)`, `App.bind(8080)`, `user.greet()`).
 
 ---
 
@@ -117,26 +132,28 @@ fn use_dyn_signer(s: dyn Signer) -> string {
 ```arca
 fn divide(a: i64, b: i64) -> i64 ! string {
     if b == 0 {
-        return fail("division by zero"); // atau langsung return "division by zero"
+        return fail("division by zero")   // gaya kanonik; `return "division by zero"` juga diterima
     }
-    return a / b;
+    a / b
 }
 
 fn compute(a: i64, b: i64) -> i64 ! string {
-    let res = divide(a, b)?; // propagasi error otomatis jika gagal
-    return res * 2;
+    let res = divide(a, b)?  // propagasi error otomatis jika gagal
+    res * 2
 }
 
 fn run_safe() {
-    defer println("cleanup!");
+    defer println("cleanup!")
     try {
-        let res = divide(10, 2);
-        println("ok");
+        throw 7
     } catch err {
-        println("caught error");
+        println(err)
     }
 }
 ```
+- **`T ! E` + `?` + `fail(...)` adalah satu-satunya mekanisme error handling resmi.**
+- `try`/`catch` bukan untuk error `T ! E`; hanya untuk nilai `throw` eksplisit.
+- `defer cleanup(...)` berjalan saat scope keluar, termasuk saat propagasi `?`.
 
 ---
 
@@ -147,6 +164,7 @@ extern fn arca_sqlite_exec(handle: i64, sql: string) -> i32
 extern fn arca_sqlite_close(handle: i64)
 ```
 Fungsi `extern fn` dikompilasi langsung menjadi pemanggilan fungsi C tanpa *stack-switching overhead* (seperti `cgo`).
+`extern fn` hanya untuk penulis library (`library/std/*`, `libs/*/src/*`) — **kode aplikasi wajib 0 `extern fn`**.
 
 ---
 
@@ -154,11 +172,11 @@ Fungsi `extern fn` dikompilasi langsung menjadi pemanggilan fungsi C tanpa *stac
 ```arca
 fn worker() {
     spawn {
-        println("running on work-stealing deque!");
+        println("running on work-stealing deque!")
     }
 }
 
 test "basic arithmetic" {
-    assert(1 + 2 == 3);
+    assert(1 + 2 == 3)
 }
 ```

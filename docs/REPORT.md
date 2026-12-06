@@ -110,10 +110,12 @@
 
 ---
 
-### K. Milestone 4 Verification (Head-to-Head Benchmark: Bun vs. Go vs. Rust vs. Arca)
-- **Suite Reproducible (`./showcases/benchmarks/run_benchmarks.sh`):**
-  - **HTTP API (`c=10` & `c=50`):** Arca `28,530 RPS` (`p99 0.431ms`) & `28,311 RPS` (`p99 1.865ms`), Peak RSS `3.68 MB` (setara Rust `3.70 MB`, lebih hemat dari Go `18.86 MB` dan Bun `29.22 MB`).
-  - **SQLite WAL (`50k` inserts + `10k` reads):** Arca `48 ms` insert / `21 ms` read (`6.67 MB` RSS), menyamai Rust `21 ms` read.
-  - **Compute & Crypto (`1 MB × 100` SHA-256 & `200k` primes):** Arca `143 ms` / `36 ms` (identik SHA-256 `4e29ad18...ea1eb56`, `17984` primes).
-  - **Footprint:** Binary rilis Arca `1,050 KB` (terkecil di antara keempat runtime), warm build `842 ms`.
-- Laporan lengkap & analisis trade-off tersimpan di [`docs/BENCHMARK_REPORT.md`](./BENCHMARK_REPORT.md).
+### K. Milestone 4 Verification (Head-to-Head Benchmark: Bun vs. Go vs. Rust vs. Arca) — REVISI 2026-12-06
+> Angka pada bagian ini telah **dikoreksi total** dari laporan sebelumnya. Audit menemukan tiga cacat metodologi di suite lama: (1) `arca build` mengkompilasi tanpa flag optimasi (`zig cc` menautkan `compiler_rt.strlen` statis yang ~17× lebih lambat), (2) load generator HTTP membuka koneksi baru per request sehingga semua runtime mentok ceiling koneksi ~26–29k RPS, (3) timer cold start menjalankan spawn `python3`+`curl` di dalam jendela ukur. Suite baru (`showcases/benchmarks/run_benchmarks.sh`) men-enforce: flag produksi untuk semua runtime (`-O3`/release/`-ldflags -s -w`/`--compile`), keep-alive + validasi 200 + latensi per-request, **interleaved rounds** dengan floor server C single-thread yang diukur kontemporer, median 3 ronde, timer fork/exec (`tools/time_cmd.c`), cold start 5-run, dan larangan menghapus `~/.arca/cache`.
+- **Hasil terkoreksi (median):**
+  - **HTTP keep-alive:** Rust 60.5k/70.1k RPS (c10/c50, multi-core) > Go 47.7k/58.6k > Bun 46.7k/47.2k ≈ **Arca 48.8k/44.4k** — arca-web (single-thread) mencapai ~89% ceiling fixed-reply single-core (54.9k/61.1k). **Peak RSS Arca terkecil: 4.9 MB** (Rust 5.6, Go 21.2, Bun 44.4).
+  - **SQLite WAL:** insert 33 ms / read **20 ms** / 5.36 MB (Rust 26/20/4.23, Bun 43/41/33.98, Go 58/39/13.2) — read setara Rust.
+  - **Compute/Crypto:** SHA-256 **76 ms** (menempel batas OpenSSL hw-SHA ~72–75; Bun 73, Go 72, Rust sha2-pure 491) · Primes **7 ms** (Go 4, Rust 5, Bun 7).
+  - **Footprint:** binary **77 KB** (terkecil; Rust 1,698 KB, Go 5,414 KB, Bun 60,768 KB) · cold build **1.0 s** (Go 13.7 s, Rust 35.2 s) · warm 742 ms · cold start **8.2 ms** (semua runtime kini single/double-digit ms).
+- **Koreksi toolchain yang di-land:** `arca build`/`bench` default `-O3` (flag `-O<level>` tersedia), `run`/`test` tetap `-O0` untuk iterasi cepat; cache runtime per-level optimasi; `ARCA_CACHE_DIR` untuk build hermetik. **Seluruh 19 crate, korpus bahasa 25 program (kini dikompilasi `-O3`), oracle differential, dan 8 tahap E2E lulus di atas backend teroptimasi** (`./scripts/check_arch.sh` + `./showcases/tests/run_all.sh` PASS).
+- Rincian lengkap, tabel lama-vs-koreksi, dan analisis trade-off: [`docs/BENCHMARK_REPORT.md`](./BENCHMARK_REPORT.md).

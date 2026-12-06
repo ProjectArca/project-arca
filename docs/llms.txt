@@ -5,7 +5,8 @@ Golden rule for AI Agents: NEVER hallucinate syntax, NEVER emit `extern fn` in a
 ## 1. Program Structure & Declarations
 - Functions: `fn add(a: i64, b: i64) -> i64 { a + b }` (last expression is implicit return; explicit `return expr` works).
 - Entry point: `fn main() { ... }` or `fn main() -> i64 { ... }`.
-- Variables: `let x = 10`, `let x: i64 = 10`, `let mut count: i64 = 0`, `const MAX = 100`.
+- Variables: `let x = 10`, `let x: i64 = 10`, `let mut count: i64 = 0`, `const MAX = 100`. ALWAYS write `let mut` for variables that are reassigned (canonical style; the compiler does not enforce it yet, but never rely on plain `let` for mutated values).
+- No semicolons in canonical style (the parser accepts `;` as an optional separator, e.g. two statements on one line — `arca fmt` removes them).
 - Primitive types: `i8`, `i16`, `i32`, `i64`, `u8`, `u16`, `u32`, `u64`, `f32`, `f64`, `bool`, `string`, `char`, `void`.
 - Native string ops: `+` concatenates strings; `==` and `!=` compare string contents by value.
 - Structs & Methods:
@@ -23,10 +24,14 @@ Golden rule for AI Agents: NEVER hallucinate syntax, NEVER emit `extern fn` in a
   extend Bot { fn greet(self) -> string { "Hi " + self.name } }
   fn say(g: dyn Greeter) { println(g.greet()) }
   ```
-- Enums & Match:
+- Enums & Match — variant access uses a DOT (`.`), payloads destructure in patterns, `_` is the wildcard:
   ```arca
-  enum Status { Pending, Active, Done }
-  match s { Status::Pending => 0, Status::Active => 1, _ => 2 }
+  enum Status { Ok, Err(i32) }
+  match s {
+      Status.Ok => 0,
+      Status.Err(code) => code,
+      _ => -1,
+  }
   ```
 
 ## 2. Control Flow, Error Handling & Memory
@@ -34,6 +39,7 @@ Golden rule for AI Agents: NEVER hallucinate syntax, NEVER emit `extern fn` in a
   - `if cond { ... } else { ... }`
   - `while cond { ... }` (`let mut i = 0; while i < 10 { i = i + 1 }`)
   - `loop { if done { break } }` (`continue` supported)
+  - **There is NO `for x in range` loop.** Use `while` or `loop`.
 - Checked Error Unions (`T ! E`) — **preferred over exceptions**:
   ```arca
   fn divide(a: i64, b: i64) -> i64 ! string {
@@ -93,14 +99,16 @@ flags = ["-O2"]
 ## 6. CLI & AI Self-Healing Loop
 - `arca check --json <file>`: Returns `[]` (exit 0) or `[{"file","line","col","code","message","hint"}]` (exit 1).
 - `arca fmt <file|dir>`: Canonical 4-space K&R formatter preserving comments and newlines.
-- `arca build <file> [--emit-c|--emit-dts|--embed-dir=DIR|--backend=c|wasm|llvm]`: Compiles to native binary (`build/output`).
+- `arca build <file> [--emit-c|--emit-dts|--embed-dir=DIR|--backend=c|wasm|llvm|--cc=CC|-O<level>]`: Compiles to an OPTIMIZED native binary (`build/output`). Default C level is `-O3`; accepts `-O0|-O1|-O2|-O3|-Os|-Oz`. Log line shows the toolchain, e.g. `[arca-backend] C Backend (zig cc -O3)`.
+- `arca run <file>`: unoptimized (`-O0`) for a fast edit loop; pass `-O3` to match `build`.
+- `ARCA_CACHE_DIR=<dir>`: redirects the object cache (hermetic builds, benchmarks, CI) — default `~/.arca/cache`.
 - `arca run <file>` / `arca test <dir>` / `arca lsp`.
 
 ## 7. Anti-Hallucination Checklist (Do NOT Write These)
 1. **No Rust macros**: NO `println!("...", x)`, `vec![]`, `format!("...")`. Use `println(x)` or `format("hi {}", x)` from `std/string`.
-2. **No `.` or `::` confusion**: Static struct methods use `.` (`Server.bind(8080)`, `Database.open(db)`, `Instant.now()`). Enum variants use `::` (`Status::Active`). Stdlib functions are imported directly (`import { read } from "std/fs"`).
+2. **Everything uses `.`**: instance methods (`c.inc(2)`), static constructors (`Server.bind(8080)`, `Database.open(p)`, `Instant.now()`) AND enum variants (`Status.Ok`, `Status.Err(42)`). There is **NO `::` operator** — `Status::Ok` is a parse error. Stdlib functions are imported directly (`import { read } from "std/fs"`).
 3. **Strings are `const char*` values**: Compare with `s == "ok"`, concatenate with `"a" + "b"`, convert int with `to_string(n)`.
-4. **Error handling**: Use `-> T ! E` with `return fail("msg")` and `?` propagation — do NOT wrap `T ! E` in `try/catch` (`try/catch` is only for `throw`).
+4. **Error handling**: `T ! E` with `return fail("msg")` and `?` propagation is the ONLY official error mechanism (a bare `return "msg"` in a `T ! E` function is also accepted; `fail(...)` is canonical). Do NOT wrap `T ! E` in `try/catch` (`try/catch` is only for `throw`). There is no `Result<T, E>` type.
 5. **Comments & Keywords**: Only `// line comments` are valid syntax everywhere. Avoid reserved keywords like `group` (use `scope` instead). Keep every `.arca` file <= 400 lines.
 
 ## 8. Official Frameworks (`libs/*`, Zero `extern fn` in Apps)
