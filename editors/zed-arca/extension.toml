@@ -1,0 +1,19 @@
+id = "arca"
+name = "Arca"
+version = "0.2027.1"
+schema_version = 1
+authors = ["ProjectArca"]
+description = "Arca programming language support powered by arca lsp"
+repository = "https://github.com/ProjectArca/project-arca"
+
+[grammars.arca]
+repository = "https://github.com/ProjectArca/arca"
+path = "editors/tree-sitter-arca"
+
+[language_servers.arca-lsp]
+name = "Arca Language Server"
+language = "Arca"
+
+[language_servers.arca-lsp.command]
+command = "arca"
+args = ["lsp"]

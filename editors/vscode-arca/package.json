@@ -1,0 +1,61 @@
+{
+  "name": "arca-lang",
+  "displayName": "Arca Language Support",
+  "description": "Syntax highlighting and LSP support (diagnostics, hover, go-to-definition, completion, formatting) for Arca",
+  "version": "0.2027.1",
+  "publisher": "project-arca",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "activationEvents": [
+    "onLanguage:arca"
+  ],
+  "main": "./out/extension.js",
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "@types/vscode": "^1.85.0",
+    "typescript": "^5.3.3"
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "arca",
+        "aliases": [
+          "Arca",
+          "arca"
+        ],
+        "extensions": [
+          ".arca"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "arca",
+        "scopeName": "source.arca",
+        "path": "./syntaxes/arca.tmLanguage.json"
+      }
+    ],
+    "configuration": {
+      "title": "Arca",
+      "properties": {
+        "arca.lsp.path": {
+          "type": "string",
+          "default": "arca",
+          "description": "Path to the Arca CLI executable used to run `arca lsp`"
+        }
+      }
+    }
+  }
+}
