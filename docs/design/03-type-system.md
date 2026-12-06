@@ -1,7 +1,7 @@
 # 03 — Type System
 
-- **Status:** `Mixed — Core, Interfaces & Enum Payloads Implemented (v0.2026.13); Full Parametric Generics Planned / RFC`
-- **Version:** `0.2026.13`
+- **Status:** `Implemented (Core, Interfaces, Enum Payloads & User-Defined Parametric Generics — v0.2027.01)`
+- **Version:** `0.2027.01`
 - **Related Crates:** `arca-typechecker`, `arca-hir`, `arca-air`, `arca-backend`
 
 ---
@@ -49,9 +49,20 @@ Arca membedakan dua mekanisme polimorfisme perilaku (`LANG-02`):
 - Tipe fungsi kelas satu (`Type::Fn(FnType)`) diturunkan ke `AirValue::FnRef` dan `AirInstruction::IndirectCall`, serta di-emit sebagai typedef pointer fungsi C topologis `ArcaFn_<ret>__<params>` (`arca/crates/arca-backend/src/ctype.rs:181-199`).
 - Tidak menangkap state lingkungan (*non-capturing closures* pada target pointer C) sehingga memetakan zero-overhead ke router seperti `app.get_fn("/health", handle_health)` di `arca-web`.
 
-### 6. Roadmap Parametric Generics (`Planned / RFC`)
-- Saat ini parser telah memiliki dukungan parsial parsing token `<...>` untuk tipe bawaan (`Option<T>`), serta guard loop tak-terbatas pada `parse_single_type` (`ARCA-SEC-07`), tetapi **user-defined generic functions/structs (`fn map<T>(...)`, `struct Box<T>`) masih berstatus `Planned / RFC`**.
-- Rencana desain: monomorfisasi eksplisit di level HIR/AIR setelah typechecking (ala Rust/Zig), bukan *type erasure* dengan boxing ala Java/Go interface runtime.
+### 6. Parametric Generics (`Implemented — Monomorphization via HIR`)
+- Compiler Arca mendukung **user-defined generic structs, `extend` blocks, dan fungsi generik** (`struct Box<T>`, `struct Pair<A, B>`, `extend Box<T> { fn get(self) -> T }`, `fn identity<T>(x: T) -> T`), termasuk argumen tipe bersarang (`Box<Box<i64>>`) dan inferensi argumen tipe otomatis pada pemanggilan/literal (`Box { val: 42 }`, `identity("ok")`).
+- Mekanisme implementasi menggunakan **ekspansi monomorfisasi pada level HIR** (`arca/crates/arca-hir/src/mono/`): setiap kombinasi argumen tipe konkret diturunkan menjadi simbol ter-mangle (`Box__i64`, `Pair__i64__string`, `identity__string`) sebelum melewati `TypeChecker`, `BorrowChecker`, `AirBuilder`, backend C, dan oracle ASan+UBSan (`arca-air-eval`) — **tanpa boxing heap maupun cost runtime tambahan**.
+- Koleksi FFI di `std/collections` tetap bertipe konkret (`IntList`, `StringList`, `StringMap`) agar ABI C langsung tetap ringkas, sementara struktur generik pengguna memakai representasi nilai monomorfik zero-overhead.
+
+```arca
+struct Box<T> { val: T }
+
+extend Box<T> {
+    fn get(self) -> T { self.val }
+}
+
+fn identity<T>(x: T) -> T { x }
+```
 
 ---
 
@@ -59,8 +70,8 @@ Arca membedakan dua mekanisme polimorfisme perilaku (`LANG-02`):
 
 - **Mengapa struct enum seragam `{ tag, i, f, s }` dibanding `union` C mentah ber-nested?**
   - *Trade-off:* Menggunakan ~32 byte lebih lebar per nilai enum ber-payload dibanding C `union` rapat. Namun keuntungannya di awal: eliminasi bug aliasing `strict-aliasing`, kemudahan inspeksi debug, dan kompatibilitas langsung antara C backend (`OUTPUT.C`) dan interpreter differential oracle (`arca-air-eval`) serta Cranelift.
-- **Mengapa menunda user-defined Generics hingga pasca-`v0.2026.13`?**
-  - *Trade-off:* Koleksi generik di `std/collections` (`IntList`, `StringList`, `StringMap`) saat ini bertipe konkret lewat FFI runtime. Hal ini menjaga waktu cold build (`5.8 s`), warm build (`162 ms`), dan biner (`80 KB`) tetap sangat kecil sambil mematangkan ekosistem library nyata terlebih dahulu.
+- **Mengapa memakai monomorfisasi HIR statis dan menunda koleksi generik FFI runtime?**
+  - *Trade-off:* Koleksi generik di `std/collections` (`IntList`, `StringList`, `StringMap`) saat ini bertipe konkret lewat FFI runtime untuk menjaga ABI C sederhana. Sementara itu, monomorfisasi HIR untuk `struct<T>` dan `fn<T>` menghasilkan biner kecil tanpa overhead dispatch maupun lifetime polymorphism yang rumit.
 
 ---
 
@@ -68,4 +79,5 @@ Arca membedakan dua mekanisme polimorfisme perilaku (`LANG-02`):
 - Definisi `Type` & `PrimitiveType`: `arca/crates/arca-typechecker/src/types.rs`
 - Exhaustiveness enum (`E0214`) & mutability (`E0213`): `arca/crates/arca-typechecker/src/checker/{enums,stmt,expr}.rs`
 - Registrasi typedef C & payload enum: `arca/crates/arca-backend/src/{ctype,ctype_emit}.rs`
-- Contoh `--no-std` static interface HAL: `libs/arca-hal/src/{lib,sensors}.arca` & `arca/tests/corpus/25_enum_payload.arca`, `27_fn_pointer.arca`
+- Monomorphization engine: `arca/crates/arca-hir/src/mono/{mod,rewrite,infer}.rs`
+- Contoh `--no-std` static interface HAL & Generics: `libs/arca-hal/src/{lib,sensors}.arca`, `libs/arca-hal/examples/esp32_rp2040_blink_sht31.arca`, `arca/tests/corpus/{25_enum_payload,27_fn_pointer,28_generics}.arca`

@@ -25,6 +25,14 @@ Golden rule for AI Agents: NEVER hallucinate syntax, NEVER emit `extern fn` in a
   extend Bot { fn greet(self) -> string { "Hi " + self.name } }
   fn say(g: dyn Greeter) { println(g.greet()) }
   ```
+- Generics (Monomorphized Structs, `extend`, and Functions):
+  ```arca
+  struct Box<T> { val: T }
+  extend Box<T> { fn get(self) -> T { self.val } }
+  fn identity<T>(x: T) -> T { x }
+  let b = Box<i64> { val: 42 }
+  let inferred = identity("arca")
+  ```
 - Enums & Match — variant access uses a DOT (`.`), payloads destructure in patterns, `_` is the wildcard, and `match` on an `enum` must be exhaustive (`E0214` if variants are missing without `_`):
   ```arca
   enum Status { Ok, Err(i32) }

@@ -15,6 +15,7 @@ Dokumen ini menyatukan status milestone yang sudah selesai, capaian arsitektur s
 | **Track 3 & Batch A (`v0.2026.13`)** | Cross-OS `arca-desk`, Cranelift `--backend=cranelift`, `arca-native` apps, `arca-pg`, `arca-redis`, `arca-validate`, WS | 11 showcase E2E, `oris-vector-db`, `forge-ade-proto`, WebSocket RFC 6455 |
 | **Batch B & `CR-2027.01-ALL` F3** | IoT Stack (`std/bytes`, `arca-cbor`, `arca-mqtt`, `arca-serial`, `arca-hw`, `arca-modbus`, `arca-hal`, `ArcaEdge`) | `run_edge_e2e.sh` (Modbus -> SQLite WAL offline -> MQTT CBOR flush) |
 | **Security Audit (`SEC-01`..`06`)** | 14 perbaikan CVE/CWE, binary hardening default, 3 fuzzers, `check_sec.sh` & strict `<= 400` lines/file | 0 crash jutaan iterasi fuzz; `./scripts/check_arch.sh` & `./scripts/check_sec.sh` PASS |
+| **Public Release (`CR-2027.03-RELEASE`)** | `arca-lsp` + VS Code/Zed, Linux `epoll`, CI/Release workflows + `install.sh`, `docs/design/` + `docs/site/`, Generics (`mono`), Desk/HAL MCU | `3/3` LSP tests, `28_generics.arca` oracle PASS, ARM Cortex-M0+ & RISC-V `--no-std` PASS, `11/11` `run_all.sh` PASS |
 
 ---
 
@@ -24,7 +25,7 @@ Dokumen ini menyatukan status milestone yang sudah selesai, capaian arsitektur s
 1. **Cranelift Full Parity & Fast Dev Engine ([`08-compiler-pipeline.md`](../design/08-compiler-pipeline.md)):**
    - Memperluas `cranelift_lower.rs` agar mendukung Error Union `ArcaEU_*`, payload enum, `defer`, dan paket FFI `[c_sources]`, sehingga `arca run` dapat mengeksekusi proyek penuh tanpa compiler C dalam `< 150 ms`.
 2. **User-Defined Parametric Generics ([`03-type-system.md`](../design/03-type-system.md)):**
-   - RFC formal untuk monomorfisasi eksplisit `fn<T>` dan `struct Box<T>` + `Vec<T>` / `Map<K, V>` di `std/collections` tanpa kotak alokasi heap tersembunyi.
+   - **Implemented (`v0.2027.01`):** Monomorfisasi eksplisit & inferred `fn<T>`, `struct Box<T>`, `extend Box<T>`, dan `Pair<A, B>` pada level HIR (`arca/crates/arca-hir/src/mono/`). Berikutnya: perluasan koleksi generik murni Arca (`Vec<T>`, `Map<K, V>`) melengkapi `std/collections`.
 3. **Diagnostic & LSP Polish:**
    - Code actions otomatis pada `arca-lsp` (mis. auto-import simbol `std/*` dan quick-fix tambah `mut` pada `E0213`).
 

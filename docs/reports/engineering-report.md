@@ -214,3 +214,19 @@
   - `./showcases/tests/run_all.sh`: **11/11 PASS 100%**.
   - `./arca/tests/fuzz/run_fuzz.sh 5`: **0 crash** (`fuzz_json_parser` 1.70M, `fuzz_http_parser` 854k, `fuzz_lexer_parser` 616k iters).
   - `./showcases/benchmarks/run_benchmarks.sh`: warm build **162 ms**, binary **80 KB**, HTTP `c=10` **90,754 RPS**, `c=50` **62,412 RPS** (`p99 = 1.68 ms`, `4.8 MB RSS`), Primes **5 ms**, SHA-256 **74 ms**, SQLite **40/27 ms** (`4.62 MB`), cold start **6.96 ms**.
+
+---
+
+### T. `CR-2027.03-RELEASE` Verification (`DX-01`, `DIST-01`, `DOCS-01`, `SYS-01`)
+- **`DX-01` (`arca-lsp`, `editors/vscode-arca`, `editors/zed-arca`):**
+  - `cargo test -p arca-lsp`: **3 passed; 0 failed** (`test_lsp_dot_completion_struct_and_enum`, `test_lsp_completion_and_semantic_hover`, `test_lsp_daemon_jsonrpc_full_roundtrip_and_cross_file_def`) plus ekstensi VS Code (`extension.ts` `53` baris + TextMate grammar) dan Zed (`extension.toml`, `highlights.scm`).
+- **`DIST-01` (`libs/arca-web`, CI/CD & Installer):**
+  - Portabilitas `web_poll.h` (`kqueue` macOS + `epoll` Linux) terkompilasi bersih via `zig cc -target x86_64-linux-gnu` & `aarch64-linux-gnu`; `.github/workflows/{ci,release}.yml` & `scripts/install.sh` (`sh scripts/install.sh --dry-run` + SHA-256 local tarball verification) PASS.
+- **`DOCS-01` (`docs/design/`, `docs/site/index.html`):**
+  - Dokumentasi ADR [`docs/design/`](../design/README.md) (`01`–`10`) dan landing page statis [`docs/site/index.html`](../site/index.html) tersinkronisasi dengan `docs/design/03-type-system.md` (Generics marked `Implemented`).
+- **`SYS-01` (User-Defined Generics, Cross-OS `arca-desk`, Bare-Metal `arca-hal`):**
+  - HIR Monomorphization modular (`arca/crates/arca-hir/src/mono/{mod,infer,rewrite}.rs` masing-masing `<= 226` baris): mendukung `struct Box<T>`, `extend Box<T>`, `struct Pair<A, B>`, `fn identity<T>`, nested `Box<Box<i64>>`, dan inferensi tipe argumen. Terverifikasi pada `arca/tests/corpus/28_generics.arca` (`language_test` + ASan+UBSan `oracle_corpus`) dan `showcases/tests/lang_features.arca`.
+  - `libs/arca-desk`: `desk_linux.c`, `desk_win.c`, dan `desk_ipc.c` terkompilasi bersih `-Wall -Wextra` via `zig cc` untuk `x86_64-linux-gnu` & `x86_64-windows-gnu`; `./showcases/tests/notes_ipc_test.sh` PASS.
+  - `libs/arca-hal/examples/esp32_rp2040_blink_sht31.arca` (`0 extern fn`, `--no-std`): lolos `arca build --no-std --emit-c` (0 `arca_runtime.h`/`malloc`/`free`), terkompilasi `zig cc -ffreestanding -O2` untuk `thumb-freestanding-eabi -mcpu=cortex_m0plus` (RP2040) & `riscv32-freestanding-none` (ESP32-C3) tanpa simbol `libc`/`malloc` (`nm -u`), serta PASS di `./libs/arca-hal/tests/run_hal_e2e.sh`.
+- **Full Release Gate Verification:**
+  - `./scripts/check_arch.sh` (**PASS** — `<= 400` lines/file, `0 extern fn`), `./scripts/check_sec.sh` (**PASS**), `./showcases/tests/run_all.sh` (**11/11 PASS**).
