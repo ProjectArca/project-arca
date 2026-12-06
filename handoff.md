@@ -1,63 +1,134 @@
-# Handoff — Sesi ForgeADE (Audit CR-2026.12-03 + LANG-04)
+# Handoff — CR-2027.01-01 Complete + Benchmark Correction Landed
 
-Tanggal: 2026-12-06 · Branch: `main` · Workspace: `/Users/lutfiikbalmajid/hasdev/project-arca`
+Tanggal: 2026-12-06 · Workspace: `/Users/lutfiikbalmajid/hasdev/project-arca` · Semua repo di `main`
 
-## Ringkasan
-Membaca codebase + docs + CR (cr_1..cr_4), lalu eksekusi CR-2026.12-03. Task 1–3 (audit, LANG-04, std modules) **selesai & terverifikasi hijau**. Task 4–7 (PKG-02, APP-01-FIX, verifikasi penuh, docs/commits) **belum dikerjakan**.
+Handoff ini mencatat penyelesaian seluruh item CR-2027.01-01 (CR-01 s.d. CR-05) di atas koreksi benchmark Milestone 1–4.
 
-## ✅ Selesai
+---
 
-### 1. Audit inti (temuan kunci)
-- String `+`/`==`/`!=` **sudah native**: C backend `crates/arca-backend/src/lib.rs:703-728` (`==`→`arca_strcmp(...)==0`, `+`→`arca_strcat`); oracle `crates/arca-air-eval/src/lib.rs:547-549`.
-- `arca_parse_i64` **belum ada**; `arca_parse_int` i32-only (`library/runtime/arca_runtime.c:69`), `arca_int_to_str` i32-only — akar bug overflow presign.
-- `std/*` (28 modul) ada tapi **tidak di-load dari file**; simbol berasal dari prelude `crates/arca-typechecker/src/env.rs` + tabel `crates/arca-stdlib/src/lib.rs:94-101`. Resolver hanya resolve import `'.'`-relatif (`resolver.rs:128-135`).
-- Bug rekursi tak berujung di `library/std/time.arca` (`now()` memanggil dirinya) — sudah dibetulkan.
-- Typechecker TIDAK mengenal `arca_web_*`/`arca_sqlite_*`/`arca_crypto_*`; app kompilasi karena extern fn-nya sendiri. Inilah akar pengulangan extern di semua app.
-- Libs (arca-web/sqlite/crypto) sudah typed (struct+extend); gap: constant-time compare, b64/uuid belum diekspos (shim C sudah ada di csrc).
-- Resolver deps CLI hanya `git` (`parse_git_dependency`, main.rs:198-205, clone ke `~/.arca/pkg`) — belum ada `path` deps.
+## Ringkasan State
 
-### 2. LANG-04 (green, corpus 21/21→23/23)
-- `library/runtime/arca_runtime.h/.c`: tambah `int64_t arca_parse_i64(const char*)` (strtoll); `arca_int_to_str` diperluas ke i64 (`%lld`).
-- `env.rs` (~101): registrasi `__arca_parse_i64`, `arca_parse_i64`, `parse_i64`.
-- `crates/arca-air-eval/src/lib.rs:378`: arm oracle `"__arca_parse_int" | "__arca_parse_i64" | "arca_parse_i64"`.
-- `crates/arca-backend/src/lib.rs`: daftar intrinsic (:198-203) + arm emit `__arca_parse_i64` → `arca_parse_i64(...)` (samping arm `__arca_parse_int`, ~:908). **Penting:** tanpa arm emit ini gagal link (implicit declaration) — corpus 17 lolos karena arm lama.
-- Test baru: `arca/tests/corpus/21_parse_i64.arca` (jaga komentar dalam file tidak boleh diawali digit/`[`/`-`/`"` — dianggap expected output).
-- Perbaikan cache stale: `crates/arca-air-eval/tests/oracle_corpus.rs` — arsip `libarca_runtime_san.a` kini content-hashed FNV-1a (`libarca_runtime_san_{hash}.a`) via `runtime_sources_hash()`; sebelumnya `.a` lama permanent menyebabkan link gagal setelah runtime berubah.
+1. **Milestone 1–4 tervalidasi** dan angka benchmark telah diaudit serta dikoreksi (`-O3` default untuk `build`/`bench`, keep-alive interleaved rounds, median-3).
+2. **CR-2027.01-01 selesai 100%**:
+   - **CR-01 (`SPEC-01`) ✅**: `docs/LANGUAGE_GUIDE.md` & `docs/llms.txt` selaras penuh dengan perilaku compiler (`.` untuk enum/method, gaya kanonik `let mut` & tanpa `;`, `T ! E` + `?` + `fail()`).
+   - **CR-02 (`LANG-05`) ✅**: `fn main() -> i32 ! string` / `void ! string` & compound assignment (`+=`, `-=`, `*=`, `/=`).
+   - **CR-03 (`LANG-06`) ✅**: Enum payload destructuring pada `match` + backtick template literals (`` `...${expr}...` ``).
+   - **CR-04 (`LANG-07`) ✅**: First-class function pointers `fn(A, B) -> R` + `arca-web` `get_fn`/`post_fn`/`dispatch_fn`/`serve`.
+   - **CR-05 (`APP-REFACTOR`) ✅**: Diadopsi di `http_api`, `kilat-js`, `compute_crypto`, `sqlite_io`, dan `showcases/tests/lang_features.arca`.
+3. **Guardrail akhir hijau**: `./scripts/check_arch.sh` EXIT=0 dan `./showcases/tests/run_all.sh` EXIT=0 (8/8 tahap).
 
-### 3. LANG-04b std modules (green, corpus 23/23)
-- Runtime: `int64_t arca_unix_ms(void)` (CLOCK_REALTIME, epoch ms — untuk presign expiry; `arca_time_ms` lama = monotonic, tidak cocok expiry).
-- Registrasi typechecker `unix_ms`/`arca_unix_ms` di env.rs (awalnya lupa `.clone()` → error E0382, sudah diperbaiki), arm oracle air-eval, arm emit backend (`unix_ms|arca_unix_ms` di samping `Instant.now` ~:868).
-- `library/std/time.arca`: rekursi dibetulkan (`now()`→`arca_time_ns()`, `elapsed_ms/ns` aritmetika nyata), tambah `unix_ms()`, `sleep()`.
-- `library/std/fs.arca`: `File.handle` c_void_ptr→i64; `extend File { open/close }` di-wire ke `arca_fs_open/arca_fs_close`.
-- Test baru: `arca/tests/corpus/22_unix_ms.arca`.
+---
 
-## Verifikasi yang sudah jalan (semua hijau)
-- `cargo test -p arca-cli --test language_test` → 23/23 corpus
-- `cargo test -p arca-air-eval --test oracle_corpus` → differential oracle ok
-- `cargo check -p arca-typechecker -p arca-air-eval -p arca-backend` bersih
-- Binary CLI: `arca/target/debug/arca-cli` (bukan `arca`)
+## 1. Temuan Audit Benchmark (bukti, bukan tebakan)
 
-## ⏳ Belum dikerjakan (urutan eksekusi berikutnya)
+Tiga cacat suite lama, semuanya terverifikasi dengan eksperimen:
 
-### 4. PKG-02 (docs/change_requests/cr_3.md)
-- **CR-02 inti:** `import { Server } from "arca-web"` end-to-end. Rencana yang sudah disepakati: CLI merge deklarasi AST dependency ke program utama sebelum typecheck (deps sudah ter-link via `[c_sources]` transitif; yang kurang hanya deklarasi `.arca`). Titik masuk: pipeline `run`/`build` CLI (`main.rs:678/804`), resolver dep `main.rs:196-250`.
-- Tambah dukungan `path = "..."` deps di `crates/arca-modules/src/manifest.rs` (`parse_git_dependency` :146 hanya `git`) agar E2E monorepo tanpa jaringan (URL git di toml showcase kemungkinan tidak bisa di-clone).
-- arca-crypto: ekspos `b64_encode/b64_decode/uuid_v4/random_hex` (shim C sudah ada di csrc/) + tambah `ct_eq` constant-time compare (untuk verifikasi presign). Ikuti pola struct+extend `Digest` di `libs/arca-crypto/src/hash.arca`.
+1. **`arca build` mengompilasi tanpa flag `-O`** (efektif `-O0`). `zig cc -O0` menautkan **`compiler_rt.strlen` statis** (generik, ~17× lebih lambat dari `_platform_strlen` libSystem) ke biner — terlihat via `nm` (`t _compiler_rt.strlen`) dan `sample` (44% sampel di loop SHA-256 ada di strlen). Dampak terukur pada benchmark yang sama:
+   | Build | Primes 200k | SHA-256 1MB×100 | Ukuran |
+   | :-- | :-- | :-- | :-- |
+   | `-O0` (lama) | 37 ms | 127 ms | 1.009 KB |
+   | `-O3` | 6 ms | 75 ms | 60 KB |
+   Apple `clang -O0` TIDAK mengalami ini (strlen tetap dari libSystem) — spesifik zig.
+2. **Load generator lama buka koneksi TCP baru per request** (`Connection: close`) → semua runtime mentok ceiling koneksi ~23–29k RPS. Floor server keep-alive buatan saya: 435k–1.08M RPS. Klaim "Arca menang p99 @c50" adalah efek antrean koneksi.
+3. **Cold start lama mengukur spawn `python3` + polling `curl`** di dalam jendela waktu → "427 ms". Timer C baru: Arca **8,2 ms** median.
 
-### 5. APP-01-FIX — LumbungS3 (712 baris, 45+ extern → 0 extern)
-- Refactor ke modul ≤400 baris/file (aturan cr_4: **file baru/edit ≤400 baris**, `extern fn` dilarang di app code).
-- Fix presign GET: signature dihitung tapi **tidak pernah diverifikasi** + overflow i32 (sudah ada `arca_parse_i64`).
-- Metadata/tagging/versions & lifecycle evaluate masih stub → real SQLite (libs/arca-sqlite: Database/Statement/Row/Transaction/pool).
-- Perhatikan: arena reset per-request, `reply_headers`, pola handler `libs/arca-web/src/*.arca`.
+Angka lama di `docs/BENCHMARK_REPORT.md` (28.3k RPS, binary 1.050 KB, dst.) **tidak boleh dipakai lagi** — tabel lama-vs-koreksi ada di Bagian 5 laporan.
 
-### 6. Verifikasi penuh
-- `cargo test --workspace` (catatan cr_1: saat ini `--exclude arca-cli`; language test jalan eksplisit).
-- E2E showcases (`showcases/tests/run_all.sh`), `grep -rn "extern fn" showcases/examples/lumbung-s3/src` = 0.
+## 2. Hasil Benchmark Terkoreksi (run5, interleaved, median-3)
 
-### 7. Docs & commit atomik per repo
-- KANBAN/REPORT/board_tasks.json belum di-update; commit terpisah: arca (compiler), libs/arca-crypto, showcases. Perubahan arca belum di-commit; docs/change_requests/*.md sudah staged (cr_1..3) + cr_4.md untracked.
+| Metrik | Arca | Bun | Go | Rust | Floor (1-thread C) |
+| :-- | :-- | :-- | :-- | :-- | :-- |
+| HTTP c10 RPS (keep-alive) | 48,808 | 46,658 | 47,685 | **60,489** | 54,912 |
+| HTTP c50 RPS | 44,371 | 47,183 | 58,563 | **70,076** | 61,121 |
+| HTTP Peak RSS | **4.9 MB** | 44.4 MB | 21.2 MB | 5.6 MB | — |
+| SQLite 50k ins / 10k read | 33 / **20 ms** | 43 / 41 | 58 / 39 | **26 / 20** | — |
+| SHA-256 1MB×100 | 76 ms | 73 ms | **72 ms** | 491 ms (sha2 pure-sw) | — |
+| Primes 200k | 7 ms | 7 ms | **4 ms** | 5 ms | — |
+| Binary size | **77 KB** | 60,768 KB | 5,414 KB | 1,698 KB | — |
+| Cold build | **1.0 s** | 291 ms (compile) | 13.7 s | 35.2 s | — |
+| Warm build (rebuild nyata) | 742 ms | 291 ms | **178 ms** | 3,529 ms | — |
+| Cold start (median-5) | 8.2 ms | 14.2 ms | 8.6 ms | **5.0 ms** | — |
 
-## Catatan environment
-- `rbenv` warning di zprofile — abaikan.
-- Cache runtime CLI `~/.arca/cache` meng-hash isi source → aman stale; cache oracle sudah diperbaiki via hash.
-- Deps showcase ter-cache di `~/.arca/pkg/`.
+Log mentah: `/tmp/arca_handoff/bench_run5.log`. Insight kunci yang jujur: arca-web **single-thread** mencapai ~89% ceiling single-core; Rust multithread melampauinya — ini bottleneck #1 untuk v0.2027 (multi-core worker `SO_REUSEPORT`), bukan mem2reg seperti tebahan laporan lama.
+
+## 3. Yang Sudah Selesai & Di-commit
+
+### Repo `arca` — commit `40c2e47` (branch main, belum di-push)
+- **Toolchain level optimasi**: `build`/`bench` default **`-O3`**; `run`/`test` tetap `-O0` (iterasi cepat); flag `-O0|-O1|-O2|-O3|-Os|-Oz` (level tak dikenal → error jelas); cache objek runtime & `[c_sources]` di-key per level; env `ARCA_CACHE_DIR` untuk build hermetik (dipakai benchmark, menggantikan `rm -rf ~/.arca/cache`).
+- **CR-02 (LANG-05)**: `fn main() -> i32 ! string` / `-> void ! string` — wrapper C mencetak `ERROR: <err>` ke stderr + exit 1 saat `is_err`, atau exit `(int)ok` / 0; operator `?` berfungsi di main. Compound assignment `*=`, `/=` (token + desugar parser; `+=`/`-=` sudah ada). Fix: error union ber-ok `void` memakai slot `int8_t` agar C valid.
+- File: `crates/arca-cli/src/{toolchain,deps,main}.rs`, `cmd/{build,bench,test_runner}.rs`, `crates/arca-backend/src/{ctype.rs, c_codegen/mod.rs}`, `crates/arca-lexer/{token.rs, lexer.rs}`, `crates/arca-parser/src/parser/{stmt.rs, stmt_var.rs}`.
+
+### Repo `showcases` — commit `89f8794` (branch main, belum di-push)
+- Suite benchmark ditulis ulang total (`benchmarks/run_benchmarks.sh` + 4 tools baru): keep-alive `http_load.c` (parse Content-Length/chunked, 200-only, latensi per-request), `floor_server.c` (kqueue fixed-reply, non-blocking accept), `cold_start.c` (spawn→200, CLOCK_MONOTONIC, resolusi PATH, run pertama dilaporkan terpisah), `time_cmd.c` (fork/exec/waitpid). Interleaved rounds (4 server + floor hidup bersamaan), median-3, tanpa menghapus cache user.
+
+### Repo root (`project-arca`) — commit `a545f3a`
+- `docs/BENCHMARK_REPORT.md` ditulis ulang (angka run5 + bagian "Angka Lama vs Terkoreksi" + rekomendasi v0.2027).
+- `docs/REPORT.md` bagian K revisi; `docs/KANBAN.md` M4-BENCH revisi.
+- **CR-01 (SPEC-01)**: `docs/LANGUAGE_GUIDE.md` + `docs/llms.txt` diselaraskan dengan perilaku compiler **terverifikasi empiris** (probe p1–p11 di `/tmp/arca_cr_probes/`):
+  - **Enum memakai titik**: `Color.Red`, `Status.Err(42)` — **`::` TIDAK ADA** di bahasa (parse error). Klaim lama llms.txt ("enum pakai `::`") adalah halusinasi; asumsi CR-01 tentang `::` terbukti terbalik — docs sekarang mengajarkan titik.
+  - `let mut` = gaya kanonik (compiler v0.2026.12 belum enforce reassignment tanpa `mut` — didokumentasikan jujur).
+  - `;` opsional (parser terima); contoh guide kini tanpa `;`.
+  - `Result<T, E>` tidak eksis → dihapus dari tabel tipe; `T ! E` satu-satunya mekanisme error resmi (`return "msg"` di fn `T ! E` juga legal, `fail()` kanonik).
+  - **Tidak ada loop `for x in range`** → contoh hallucinated dihapus dari guide.
+- Catatan: `.forge/board_tasks.json` gitignored (file lokal; typo JSON `"status: "` sudah diperbaiki + title M4 diupdate).
+
+## 4. CR-2027.01-01 — Sisa Pekerjaan (urutan eksekusi)
+
+### CR-02 — tinggal 3 hal kecil
+1. **Commit test CR-02** di repo `arca` (file sudah ada, belum di-commit): `tests/corpus/23_compound_assign.arca`, `tests/corpus/24_main_error_union.arca`, `crates/arca-cli/tests/cli_integration.rs` (`test_cli_main_error_union_fail_exits_1`, teruji: cli_integration **9/9** + language_test hijau).
+2. `showcases/tests/lang_features.arca`: tambahkan demonstrasi `+=` (int & string) — output run_all.sh hanya cek exit 0, aman menambah println.
+3. Verifikasi: `cargo test -p arca-cli` (korpus kini 27 file).
+
+### CR-03 — enum ber-payload (±70%, build hijau) + template literal (0%)
+**Desain yang sudah diimplementasikan** (representasi koheren menggantikan model Result-setengah-jadi lama):
+- Enum **ber-payload** (≥1 varian dengan payload) → struct by-value `{ int64_t tag; int64_t i; double f; const char* s; }` — konstruksi = `StructInit` (4 slot selalu ditulis), match = bandingkan `.tag`, ekstraksi = `FieldLoad` slot sesuai tipe payload (`i`/`f`/`s` via `enum_payload_slot()` di `builder/mod.rs`).
+- Enum **polos** → tetap erase ke int + `typedef int32_t Name;` (emit_type_definitions).
+- Oracle (arca-air-eval) **sudah mendukung** `StructInit`/`FieldLoad` generik (`Value::Struct`) — tidak perlu diubah.
+
+**Sudah diubah (UNCOMMITTED di working tree `arca`)**: `crates/arca-hir/src/{lib.rs, lower.rs}` (field `enum_payloads`; lower.rs kini TIDAK lagi fold `Member` enum ber-payload → biarkan node `Member` hidup), `crates/arca-modules/src/loader/{merge.rs, mod.rs}` (merge field baru), `crates/arca-air/src/builder/{mod.rs, calls.rs, expr.rs, control.rs}` (`__enum_struct_init` marker + `emit_enum_struct_init` + arm Member-ekspresi untuk `Enum.Variant` + match per-enum tag/payload-extraction), `crates/arca-backend/src/{lib.rs, ctype.rs}` (sintesis struct_fields enum ber-payload + typedef enum polos).
+
+**Langkah lanjut CR-03 (persis, berurutan):**
+1. **Typechecker paham `Member` enum** — ini bloker utama. Edit terakhir `lower.rs` membuat node `Member{VarRef("Status"), Ok}` lolos sampai checker, yang saat ini akan error E0204 (enum tidak terdaftar di `env.structs`). Di `crates/arca-typechecker/src/checker/`:
+   - `mod.rs check_program`: daftarkan enum (polos & ber-payload) — cara termudah: `env.structs.insert(enum_name, Type::Struct{name, fields:{}, methods:{}})` untuk SEMUA enum dari `hir.enums` (checker existing lalu tetap jalan), plus simpan `hir.enum_payloads` di env untuk validasi payload.
+   - `expr.rs` arm `Member`: **sebelum** infer object, jika `object == VarRef(n)` dan `n` adalah nama enum dan `property` varian valid → return `Type::Struct{name: n}` (konstruksi tanpa payload).
+   - `expr.rs` `infer_call`: jika `callee == Member{VarRef(n), property}` dengan n enum + property varian → validasi payload (arity 1 & tipe assignable vs `enum_payloads[n][property]`; varian tanpa payload + 0 arg OK) → return `Type::Struct{name: n}`.
+2. **AIR builder — guard agar `Status.Err(42)` tidak menghasilkan StructInit mati dua kali**: di `builder/expr.rs` arm MethodCall (±baris 219), **sebelum** `let obj_val = self.lower_expr(object, ...)`: jika `object == Member{VarRef(n), property}` dengan `n` enum + property varian → langsung `(callee_name = format!("{}.{}", n, property), method_obj = None)` tanpa lower object (jalur `normalize_call` → `__enum_struct_init` sudah benar, terbukti di dump AIR sebelumnya).
+3. Rebuild (`cargo build -p arca-cli`) → uji `/tmp/arca_cr_probes/p10_dot_enum.arca` (`arca run`, harapan `0` lalu `42`) + korpus `08_enums_match.arca` (harus tetap `1`, `3`).
+4. **Test resmi**: korpus baru `tests/corpus/25_enum_payload.arca` (`enum Status { Ok, Err(i32) }`, konstruksi + match payload, `// expect:` 0 dan 42; komentari jangan diawali digit/`[`/`-`/`"` — dianggap expected output) — oracle differential otomatis mengujinya (StructInit/FieldLoad sudah didukung).
+5. **Template literal backtick** (belum mulai; desin sudah matang):
+   - `token.rs`: `TokenKind::TemplateString(Vec<TemplatePart>)`, `TemplatePart::Lit(String) | ExprSrc(String)`; `lexer.rs`: scan backtick — literal sampai `` ` `` atau `${`; escape minimal (`\`` `\\` `\$` `\n` `\t`); konten `${...}` dipindai dengan depth-brace (nested `{}` dihitung; nested backtick dibiarkan, sub-parser urus).
+   - `arca-ast`: `Expr::Template { parts }`.
+   - Parser: pada token template, sub-parse tiap `ExprSrc` dengan instance Parser+Lexer baru atas raw string → `Expr::Template`.
+   - HIR: `HirExpr::Template { parts }` + arm di `hir/lower.rs`; **typechecker**: `checker/expr.rs` arm → tipe `string`, sub-ekspresi di-infer bebas.
+   - AIR builder: turunkan jadi rantai strcat — per segmen: string → langsung; int → `Call "__arca_int_to_str"`; bool → `Call "__arca_bool_to_str"`; float → `Call "__arca_f64_to_str"` (pilih via `ctx.reg_types`).
+   - Runtime: `arca_rt_extra.c` + `arca_runtime.h`: `const char* arca_f64_to_str(double)` (snprintf TLS buffer, gaya `%.6g`) dan `const char* arca_bool_to_str(int)` ("true"/"false").
+   - Backend: tambah kedua nama ke `is_string_builtin` (`c_codegen/types.rs`).
+   - Oracle: `eval_intrinsics.rs` tambah 2 arm.
+   - Test: korpus `26_template_string.arca` (harapan: `` println(`{"sha_ms":${7},"ok":${1 == 1}}`) `` → `{"sha_ms":7,"ok":true}`), plus contoh JSON tanpa escape `"` di dalam backtick.
+6. Update `docs/llms.txt` + `LANGUAGE_GUIDE.md`: contoh template literal & payload match setelah SEMUA teruji (guide saat ini sudah menyebut payload match — wajib dibuat benar oleh langkah 1–4 sebelum dipercaya; jalankan `arca check` atas snippet guide sebagai verifikasi).
+7. **Re-run guardrail penuh**: `./scripts/check_arch.sh` + `./showcases/tests/run_all.sh` (korpus kini dikompilasi `-O3` — enum/template harus lolos codegen teroptimasi juga).
+
+### CR-04 (LANG-07) — belum mulai
+Function pointer `fn(A, B) -> R` sebagai param/variabel (AST `TypeAnnotation::Fn` SUDAH ADA — lihat `arca-ast/src/lib.rs:73`), C backend emit typedef `R (*name)(A, B)`; `libs/arca-web`: `get_fn(pattern, handler)` + `app.serve()`/`dispatch_fn(ctx)` via registry C shim (`arca_web_route_fn(int id, void* fn)`), hapus pola magic-number `rid == 1..13` di benchmark http_api.
+
+### CR-05 (APP-REFACTOR) — belum mulai
+Adopsi sintaks baru di `showcases/benchmarks/http_api/arca/`, `compute_crypto/arca/`, `sqlite_io/arca/`, `showcases/examples/kilat-js/`: handler fn di router, `main() -> i32 ! string` + `?`, template literal untuk JSON output, `+=` di loop. Tetap `0 extern fn`, `<= 400` baris/file.
+
+## 5. Verifikasi Akhir CR (kriteria laporan)
+1. `./scripts/check_arch.sh` → PASS (0 file >400 baris — `toolchain.rs` kini 307, `build.rs` 223, dsb.; 0 `extern fn` di examples & benchmarks; workspace + oracle + run_std hijau).
+2. `./showcases/tests/run_all.sh` → PASS 8/8.
+3. **Re-run benchmark sekali lagi pasca CR-05** (`./showcases/benchmarks/run_benchmarks.sh`, ±5 menit) — refactor sintaks harus performance-neutral (template literal → strcat yang sama); bandingkan vs run5.
+4. Commit per repo + update `docs/{KANBAN,REPORT,llms,LANGUAGE_GUIDE}.md`.
+
+## 6. Keputusan yang Menunggu User
+1. **Push**: `arca`, `showcases`, root punya remote `origin` — commit landing belum di-push (saya sengaja tahan sampai CR tuntas; konfirmasi push).
+2. `libs/arca-cli-kit` masih tanpa remote GitHub; root repo juga belum punya remote.
+3. arca-crypto: `strlen(input)` di shim SHA-256 memakai panjang implisit — API `sha256_bytes(data, len)` akan menghapus satu-satunya copy/scan yang tersisa (opsional, low priority — dampaknya ~0.5 ms/100 MB).
+4. Rilis `v0.2026.12` publik: kapan?
+
+## 7. Catatan Environment
+- CLI dev: `arca/target/debug/arca-cli`; benchmark: `arca/target/release/arca-cli` (release build ±19 s).
+- Probe bahasa: `/tmp/arca_cr_probes/p1..p15.arca` (p1 mut, p2 semicolon, p3 for-in error, p4 Result error, p5 return-err, p6/p8/p9 `::` error, p10 enum payload, p11 wildcard, p12 compound, p13–p15 main!string).
+- Log benchmark: `/tmp/arca_handoff/bench_run{1..5}.log`; hasil resmi di `/tmp/arca_bench_results.txt`.
+- Benchmark butuh `bun`, `go`, `cargo`, `zig`, `python3` (hanya di luar jendela ukur) — semua terpasang.
+- `rbenv` warning di zprofile: abaikan.

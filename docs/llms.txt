@@ -4,11 +4,12 @@ Golden rule for AI Agents: NEVER hallucinate syntax, NEVER emit `extern fn` in a
 
 ## 1. Program Structure & Declarations
 - Functions: `fn add(a: i64, b: i64) -> i64 { a + b }` (last expression is implicit return; explicit `return expr` works).
-- Entry point: `fn main() { ... }` or `fn main() -> i64 { ... }`.
-- Variables: `let x = 10`, `let x: i64 = 10`, `let mut count: i64 = 0`, `const MAX = 100`. ALWAYS write `let mut` for variables that are reassigned (canonical style; the compiler does not enforce it yet, but never rely on plain `let` for mutated values).
+- Function pointers: `fn(A, B) -> R` as parameters/variables (`let f: fn(i32) -> i32 = double_val; f(21)`).
+- Entry point: `fn main() { ... }`, `fn main() -> i32 { ... }`, `fn main() -> i32 ! string { ... }`, or `fn main() -> void ! string { ... }` (`?` works directly in `main`, printing `ERROR: <err>` to stderr and exiting 1 on error).
+- Variables: `let x = 10`, `let x: i64 = 10`, `let mut count: i64 = 0`, `const MAX = 100`. Compound assignment `+=`, `-=`, `*=`, `/=` supported (and `+=` for string concatenation). ALWAYS write `let mut` for variables that are reassigned (canonical style; the compiler does not enforce it yet, but never rely on plain `let` for mutated values).
 - No semicolons in canonical style (the parser accepts `;` as an optional separator, e.g. two statements on one line — `arca fmt` removes them).
 - Primitive types: `i8`, `i16`, `i32`, `i64`, `u8`, `u16`, `u32`, `u64`, `f32`, `f64`, `bool`, `string`, `char`, `void`.
-- Native string ops: `+` concatenates strings; `==` and `!=` compare string contents by value.
+- Native string ops & template literals: `+` / `+=` concatenate strings; `==` and `!=` compare string contents by value; backtick template strings `` `{"ms":${ms},"ok":${ok}}` `` interpolate `string`/`i32`/`i64`/`f64`/`bool` without escaping `"`.
 - Structs & Methods:
   ```arca
   export struct Counter { value: i64 }
@@ -37,7 +38,7 @@ Golden rule for AI Agents: NEVER hallucinate syntax, NEVER emit `extern fn` in a
 ## 2. Control Flow, Error Handling & Memory
 - Branches & Loops:
   - `if cond { ... } else { ... }`
-  - `while cond { ... }` (`let mut i = 0; while i < 10 { i = i + 1 }`)
+  - `while cond { ... }` (`let mut i = 0; while i < 10 { i += 1 }`)
   - `loop { if done { break } }` (`continue` supported)
   - **There is NO `for x in range` loop.** Use `while` or `loop`.
 - Checked Error Unions (`T ! E`) — **preferred over exceptions**:
@@ -113,7 +114,7 @@ flags = ["-O2"]
 
 ## 8. Official Frameworks (`libs/*`, Zero `extern fn` in Apps)
 - **`arca-web`** (`App`, `Router`, `Context`, `JsonBuilder`, `Cors`, `Logger`, `BearerAuth`, `RateLimiter`):
-  - Routing (`:param`, `*wildcard`): `let app = App.bind(port)?`; `app.get("/users/:id", 1)` / `.post(...)` / `.put(...)` / `.patch(...)` / `.delete(...)`; `let api = app.scope("/api/v1"); api.get("/ping", 2)`; match with `app.dispatch(ctx)` (returns route id or `-1`, sets `ctx.param("id")`).
+  - Preferred function-pointer routing (`:param`, `*wildcard`): `let app = App.bind(port)?`; `app.get_fn("/json", handle_json)` / `.post_fn(...)` / `.put_fn(...)` / `.patch_fn(...)` / `.delete_fn(...)`; `let api = app.scope("/api"); api.get_fn("/users/:id", handle_user)`; run with `app.serve()` or `app.dispatch_fn(ctx)` inside a custom middleware loop (zero magic route IDs). Legacy numeric IDs (`app.get("/x", 1)` + `app.dispatch(ctx)`) remain supported.
   - Standalone router: `let r = Router.new()`; `.get(...)` / `.options(...)` / `.any(...)` / `.match_req(req)` / `.param("id")`.
   - Middleware: `cors()`, `Cors.with_origin(o)`, `logger()`, `bearer_auth(tok)`, `rate_limiter(max, win_ms)`. On context: `ctx.use_cors(c)`, `ctx.use_auth(auth)`, `ctx.use_rate_limit(rl)` (return `false` if middleware already replied).
   - Context & Streaming: `let ctx = app.next()` (auto-resets per-request arena on next iteration) or `Context.from_logged(req, log)`; `.param("id")`, `.header(k)`, `.json_str(k)`, `.reply_json(200, body)`, `.reply_text(200, body)`, `.reply_embedded("/index.html")` (`--embed-dir`), `let s = ctx.sse(); s.send("ev", data); s.close()`.

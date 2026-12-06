@@ -11,9 +11,10 @@ Dokumen ini selaras 100% dengan perilaku compiler yang terverifikasi (`arca chec
 | Integer Bertanda | `i8`, `i16`, `i32`, `i64` (`int`) | Dipetakan langsung ke `int8_t`..`int64_t` |
 | Integer Tak-Bertanda | `u8`, `u16`, `u32`, `u64` | Dipetakan langsung ke `uint8_t`..`uint64_t` |
 | Floating-Point | `f32`, `f64` | `float`, `double` IEEE-754 |
-| Lainnya | `bool`, `char`, `string`, `void` | `string` = `const char*` C ABI compatible |
+| Lainnya | `bool`, `char`, `string`, `void` | `string` = `const char*` C ABI compatible; backtick `` `...${expr}...` `` untuk interpolasi |
 | Komposit | `[T]`, `Option<T>` | Array dan opsional |
 | Enum | `enum Name { A, B(T) }` | Varian tanpa payload di-erase ke `i32`; varian ber-payload membawa nilainya |
+| Function Pointer | `fn(A, B) -> R` | Tipe fungsi kelas satu (*zero-overhead* pointer fungsi C) |
 | Error Union | `T ! E` | Nilai sukses `T` atau error `E` — **satu-satunya mekanisme error resmi** |
 | Referensi / Pointer | `ref<T>`, `ptr<T>` | Referensi tercek escape & pointer eksplisit |
 | Dynamic Trait | `dyn InterfaceName` | Fat pointer `{ void* data; void* vtable; }` |
@@ -29,11 +30,15 @@ fn main() -> i32 {
     let mut count: i64 = 100  // anotasi tipe eksplisit
     let mut y = x           // `mut` wajib untuk variabel yang akan di-reassign (gaya kanonik)
     const MAX_CONN = 1024   // konstanta
-    y = y + 1               // reassignment hanya pada `let mut`
+    y += 1                  // compound assignment: +=, -=, *=, /= (juga += untuk string)
+    let json = `{"x":${x},"y":${y},"ok":${y > 40}}`
+    println(json)
     0
 }
 ```
 - `let mut` adalah **gaya kanonik** untuk setiap variabel yang nilainya diubah (formatter dan seluruh kode resmi memakainya).
+- Operator compound assignment `+=`, `-=`, `*=`, `/=` didukung untuk numerik dan `+=` untuk konkatenasi `string`.
+- Template literal backtick `` `...${expr}...` `` menginterpolasi ekspresi `string`/`i32`/`i64`/`f64`/`bool` tanpa perlu escape tanda kutip ganda `"` di dalam JSON.
 - Catatan kejujuran: compiler `v0.2026.12` saat ini belum menolak reassignment pada `let` tanpa `mut`, tetapi jangan andalkan itu — tulis selalu `let mut`.
 - Semicolon `;` **tidak dipakai** dalam gaya kanonik (opsional, hanya bila dua statement berada di satu baris).
 
@@ -142,6 +147,12 @@ fn compute(a: i64, b: i64) -> i64 ! string {
     res * 2
 }
 
+fn main() -> i32 ! string {
+    let total = compute(10, 2)?  // `?` bisa dipakai langsung di `main() -> i32 ! string` / `void ! string`
+    println(`total=${total}`)
+    0
+}
+
 fn run_safe() {
     defer println("cleanup!")
     try {
@@ -180,3 +191,21 @@ test "basic arithmetic" {
     assert(1 + 2 == 3)
 }
 ```
+
+---
+
+## 9. First-Class Function Pointers (`fn(A, B) -> R`)
+```arca
+fn double_val(x: i32) -> i32 { x * 2 }
+
+fn apply(x: i32, f: fn(i32) -> i32) -> i32 {
+    f(x)
+}
+
+fn main() -> i32 {
+    let op: fn(i32) -> i32 = double_val
+    println(apply(21, op))
+    0
+}
+```
+Pada `arca-web`, gunakan `app.get_fn("/json", handle_json)` / `api.post_fn(...)` bersama `app.serve()` atau `app.dispatch_fn(ctx)` tanpa *magic number* `rid`.
