@@ -1,0 +1,31 @@
+# Arca Kanban Task Manager
+
+> Tersinkronisasi dengan [`.forge/board_tasks.json`](../.forge/board_tasks.json).
+
+---
+
+## Done (Selesai & Terverifikasi)
+- [x] **DOC-01:** Finalisasi dokumentasi lengkap di `docs/` & sinkronisasi `.forge/board_tasks.json` — `project-arca`
+- [x] **CORE-01:** Audit C codegen (`-fno-strict-aliasing -fwrapv`, `#line` directives) — `arca` (`db1593b`)
+- [x] **CORE-02:** Deteksi `zig cc`, `arca.toml` (`[c_sources]`, `git` deps), ZeroVer `0.2026.12`, `~/.arca/cache` + auto-trim — `arca` (`200eaba`, `131ac1e`)
+- [x] **LANG-01:** Error Union types (`T ! E`) end-to-end di parser, typechecker, dan C backend — `arca` (`c6e6653`)
+- [x] **LANG-02:** Static & Dynamic Interface Dispatch (`interface`, `implements`, `dyn`, AIR monomorphization) — `arca` (`13b258d`)
+- [x] **RT-01:** Per-Request Arena (`arca_arena_*` + TLS reset) & `std/http` Client + SSE streaming — `arca` (`8bc3c83`)
+- [x] **LIB-01:** `libs/arca-web` modular (`kqueue`/`epoll` server, HTTP parser, client proxy, SSE) — `arca-web` (`828d613`)
+- [x] **LIB-02:** `libs/arca-sqlite` dengan SQLite 3.54.0 amalgamation asli & verifikasi 10k rows — `arca-sqlite` (`6812d61`)
+- [x] **LIB-03:** `libs/arca-crypto` dengan OpenSSL 3.5.2 (CSPRNG, SHA-256, AES-256-GCM, Ed25519, ML-DSA-65, ML-KEM-768) — `arca-crypto` (`c221628`)
+- [x] **LIB-04:** `libs/arca-desk` Objective-C macOS (`NSWindow`, `WKWebView`, `WKScriptMessageHandler`) — `arca-desk` (`2ac6132`)
+- [x] **LIB-05:** `libs/arca-native` (`FrameArena`, ARM NEON SIMD, 2D canvas, `kqueue` watcher, Cocoa `NSWindow`) — `arca-native` (`f91afb9`)
+- [x] **TOOL-01:** `arca-fmt`, `arca-lsp` (`Content-Length` stdio + dot-completion), VSCode & Tree-sitter grammars — `arca` (`131ac1e`, `a88c663`, `58583ab`, `13b2839`)
+- [x] **BACK-01:** `--emit-dts`, `--embed-dir`, `--backend=wasm` (WAT), `--no-std`, `c_import.rs` — `arca` (`673001e`)
+- [x] **TEST-01:** Full `cargo test --workspace` (termasuk `arca-cli` & `arca-air-eval`) — `arca` (`4206ca3`)
+- [x] **TEST-02:** `showcases` (examples, KAT PQC, 1,000-req stress test, `arca-notes` IPC round-trip) — `showcases` (`a37b3d1`)
+
+---
+
+## Todo (Sprint Berikutnya)
+- [ ] **PKG-01:** Git dependency fetcher otomatis (`git clone` ke `~/.arca/pkg`) di `arca-pkg`
+- [ ] **DESK-01:** Implementasi `desk_linux.c` (WebKitGTK) & `desk_win.c` (WebView2) di `arca-desk`
+- [ ] **BACK-02:** Cranelift fast dev backend (`< 1 detik` build) di `arca-backend`
+- [ ] **APP-01:** Porting `LumbungS3` & `TiraData` penuh di atas `arca-web` + `arca-sqlite`
+- [ ] **APP-02:** Eksperimen `ForgeADE` native & `oris-vector-db` di atas `arca-native`

@@ -1,0 +1,51 @@
+# Arca Engineering & Verification Report (`v0.2026.12`)
+
+**Tanggal:** 2026-12-06  
+**Status Keseluruhan:** **HIJAU (Verified End-to-End)**
+
+---
+
+## 1. Status Repositori (`ProjectArca`)
+| Repositori | Branch | Commit Terakhir | Ringkasan |
+| :--- | :--- | :--- | :--- |
+| `ProjectArca/arca` | `main` | `1311075` | Core compiler (19 crate), runtime C, LSP, formatter, CLI, examples |
+| `ProjectArca/arca-web` | `main` | `828d613` | `kqueue`/`epoll` HTTP server, parser, client proxy, SSE |
+| `ProjectArca/arca-sqlite` | `main` | `6812d61` | SQLite 3.54.0 amalgamation asli, pool, prepared stmt, WAL |
+| `ProjectArca/arca-crypto` | `main` | `c221628` | OpenSSL 3.5.2: CSPRNG, SHA-256/HMAC, AES-256-GCM, Ed25519, ML-DSA-65, ML-KEM-768 |
+| `ProjectArca/arca-desk` | `main` | `2ac6132` | macOS Objective-C `NSWindow` + `WKWebView` + `WKScriptMessageHandler` |
+| `ProjectArca/arca-native` | `main` | `f91afb9` | 64-byte `FrameArena`, ARM NEON SIMD, 2D canvas, `kqueue` watcher |
+| `ProjectArca/showcases` | `main` | `a37b3d1` | `examples/`, `tests/` (E2E + stress + KAT), `playground/` |
+
+---
+
+## 2. Bukti Verifikasi Terakhir (Command & Output Asli)
+
+### A. Full Rust Workspace Test (`cargo test --workspace`)
+- Seluruh **19 crate** lulus tanpa `--exclude`:
+  - `arca-cli` (`cli_integration.rs`): **3 passed; 0 failed** (`--backend=wasm`, `--emit-dts`, `--embed-dir`, `[c_sources]`, `~/.arca/cache`)
+  - `arca-cli` (`language_test.rs`): **20/20** corpus pass
+  - `arca-air-eval` (`oracle_corpus.rs`): **20/20** differential oracle (`AIR == C binary` dengan UBSan) pass
+  - `arca-lsp` (`lsp_tests.rs`): **3 passed; 0 failed** (completion, dot-completion, hover, diagnostics, fmt)
+
+### B. SQLite 10,000 Rows E2E (`arca-sqlite`)
+- `bench_10k.arca` menulis 10.000 baris ke `/tmp/arca_sqlite_test.db` memakai `vendor/sqlite3.c` asli.
+- Verifikasi CLI `sqlite3`:
+  - `PRAGMA journal_mode;` → `wal`
+  - `SELECT count(*) FROM items;` → `10000`
+
+### C. Cryptography & PQC Known Answer Tests (`arca-crypto` + OpenSSL 3.5.2)
+- `SHA-256("hello")`: `2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824` (identik dengan `shasum -a 256`)
+- `Ed25519` keygen/sign/verify + 1-byte tamper rejection: `1` (PASS)
+- `ML-DSA-65` (FIPS 204) keygen/sign/verify + 1-byte tamper rejection: `1` (PASS)
+- `ML-KEM-768` (FIPS 203) & `Hybrid X25519+ML-KEM-768` shared secret match: `1` (PASS)
+
+### D. Concurrency Stress Test & Memory Leak Audit (`stress_test.sh`)
+- **1.000 concurrent requests** (`500 POST` + `500 GET` ke `mini-lumbung`) + **100 SSE requests** ke `my-ai-router`: **0 errors**.
+- **RSS Memory:**
+  - `my-ai-router`: `1632 KB` (sebelum) → `1632 KB` (sesudah)
+  - `mini-lumbung`: `2944 KB` (sebelum) → `5344 KB` (sesudah)
+- **macOS `leaks` check (`my-ai-router`):** `0 leaks for 0 total leaked bytes`.
+
+### E. `arca-notes` Desktop IPC Round-Trip (`notes_ipc_test.sh`)
+- `save_note` → `list_notes` → `delete_note` → verifikasi `sqlite3` count = `0`: **PASS**.
+- Linkage binary terverifikasi via `otool -L`: `Cocoa.framework`, `WebKit.framework`, `AppKit.framework`.
