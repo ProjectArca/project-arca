@@ -1,18 +1,20 @@
 import { useState } from 'react'
 import { ArcaCodeSlab } from './components/ArcaCodeSlab'
 import { BenchmarkBench } from './components/BenchmarkBench'
+import { EcosystemSection } from './components/EcosystemSection'
 import { SyntaxReference } from './components/SyntaxReference'
-import { ECOSYSTEM_PACKAGES } from './data/arcaContent'
 
 export function App() {
-  const [cliMode, setCliMode] = useState<'release' | 'cranelift'>('release')
+  const [cliMode, setCliMode] = useState<'install' | 'release' | 'cranelift'>('install')
   const [copiedCli, setCopiedCli] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
   const cliCommand =
-    cliMode === 'release'
-      ? 'arca build src/main.arca'
-      : 'arca build src/main.arca --backend=cranelift'
+    cliMode === 'install'
+      ? 'curl -fsSL https://raw.githubusercontent.com/ProjectArca/project-arca/main/scripts/install.sh | sh'
+      : cliMode === 'release'
+        ? 'arca build src/main.arca'
+        : 'arca build src/main.arca --backend=cranelift'
 
   const copyCli = async () => {
     try {
@@ -35,14 +37,21 @@ export function App() {
               <path d="M9.2 13.2H14.8" stroke="#C83E2B" strokeWidth="1.75" />
             </svg>
             <span>Arca</span>
-            <small>v0.2026.12</small>
+            <small>v0.2027.01</small>
           </a>
 
           <nav className="header-nav" aria-label="Primary navigation">
             <a href="#highlighter">Highlighter</a>
             <a href="#benchmarks">Benchmarks</a>
             <a href="#syntax">Syntax</a>
-            <a href="#ecosystem">Ecosystem</a>
+            <a href="#ecosystem">Libraries (34)</a>
+            <a
+              href="https://github.com/ProjectArca/project-arca/blob/main/docs/releases/v0.2027.01.md"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Release Notes
+            </a>
           </nav>
 
           <div className="header-end">
@@ -114,7 +123,14 @@ export function App() {
               </p>
 
               <div className="cli-strip">
-                <div className="cli-mode-row" role="group" aria-label="Backend mode">
+                <div className="cli-mode-row" role="group" aria-label="Install and backend modes">
+                  <button
+                    type="button"
+                    className={cliMode === 'install' ? 'is-active' : ''}
+                    onClick={() => setCliMode('install')}
+                  >
+                    Install CLI (curl | sh)
+                  </button>
                   <button
                     type="button"
                     className={cliMode === 'release' ? 'is-active' : ''}
@@ -178,51 +194,48 @@ export function App() {
         <div className="container">
           <BenchmarkBench />
           <SyntaxReference />
-
-          <section className="ecosystem-section" id="ecosystem">
-            <div className="section-head">
-              <div>
-                <h2>Native Libraries &amp; Toolchain</h2>
-                <p className="section-lead">
-                  Real C/OS bindings packaged via <code>arca.toml</code> — applications remain{' '}
-                  <code>0 extern fn</code> while keeping direct C ABI performance.
-                </p>
-              </div>
-            </div>
-
-            <div className="ecosystem-table-wrap">
-              <table className="ecosystem-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Package</th>
-                    <th scope="col">Capabilities</th>
-                    <th scope="col">Verified Metric</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {ECOSYSTEM_PACKAGES.map((pkg) => (
-                    <tr key={pkg.name}>
-                      <td className="pkg-col" data-label="Package">
-                        <code>{pkg.name}</code>
-                      </td>
-                      <td className="role-col" data-label="Capabilities">{pkg.role}</td>
-                      <td className="metric-col" data-label="Verified Metric">{pkg.status}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
+          <EcosystemSection />
 
           <section className="quickstart-section" id="quickstart">
             <div className="quickstart-grid">
               <div>
-                <h2>Compiler Pipeline &amp; Verification</h2>
+                <h2>Compiler Pipeline &amp; Documentation</h2>
                 <p>
-                  Every Arca program flows through Lexer, Parser, HIR, Borrow/Mut Checker, AIR
-                  SSA optimizer (<code>mem2reg</code> + DCE), and either C99 or Cranelift native
-                  object codegen — backed by differential oracle testing (<code>arca-air-eval</code>).
+                  Every Arca program flows through Lexer, Parser, HIR monomorphization, Borrow/Mut
+                  Checker, AIR SSA optimizer (<code>mem2reg</code> + DCE), and C99, Cranelift, WASM,
+                  or freestanding <code>--no-std</code> MCU targets — verified with ASan+UBSan and
+                  10M+ fuzzing iterations.
                 </p>
+                <div className="doc-link-row">
+                  <a
+                    href="https://github.com/ProjectArca/project-arca/blob/main/docs/releases/v0.2027.01.md"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    v0.2027.01 Release Notes
+                  </a>
+                  <a
+                    href="https://github.com/ProjectArca/project-arca/blob/main/docs/guides/libraries.md"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Std Library Docs
+                  </a>
+                  <a
+                    href="https://github.com/ProjectArca/project-arca/blob/main/docs/guides/external-libs.md"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    External Packages Docs
+                  </a>
+                  <a
+                    href="https://github.com/ProjectArca/project-arca/blob/main/docs/design/README.md"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Design ADRs
+                  </a>
+                </div>
               </div>
               <div className="quickstart-commands">
                 <div>

@@ -147,6 +147,38 @@ fn search_inner(db: Database, ctx: Context, dims: i32) -> i32 ! string {
     ctx.reply_json(200, \`{"best_id":"\${json_escape(best_id)}","score":\${best_score}}\`)
 }`,
   },
+  {
+    id: 'generics-hal',
+    filename: 'generics_hal.arca',
+    label: 'Generics & --no-std',
+    summary: 'HIR monomorphized Box<T>, Pair<A, B>, fn identity<T>, nested Box<Box<i64>>, and type inference with zero runtime boxing.',
+    backendNote: 'Monomorphized in HIR · zero GC · --no-std ready',
+    code: `struct Box<T> {
+    val: T
+}
+
+extend Box<T> {
+    fn get(self) -> T {
+        self.val
+    }
+}
+
+struct Pair<A, B> {
+    first: A,
+    second: B
+}
+
+fn identity<T>(x: T) -> T { x }
+
+fn main() -> i32 {
+    let bx = Box<i64> { val: 42 }
+    let inferred = Box { val: identity("v0.2027.01") }
+    let nested = Box<Box<i64>> { val: bx }
+    let p = Pair<i64, string> { first: nested.val.get(), second: inferred.get() }
+    println(\`\${p.second}:box=\${p.first}\`)
+    0
+}`,
+  },
 ]
 
 export interface BenchmarkMetricRow {

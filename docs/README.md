@@ -21,7 +21,9 @@ docs/
 | [releases/v0.2027.01.md](./releases/v0.2027.01.md) | Release Notes resmi **Arca v0.2027.01** (Public Release Readiness). |
 | [llms.txt](./llms.txt) | Referensi padat 1-halaman untuk AI Agent & manusia: sintaks kanonik, stdlib, `libs/*`, anti-hallucination checklist. |
 | [guides/README.md](./guides/README.md) | Indeks panduan pengembang Arca. |
-| [guides/language-guide.md](./guides/language-guide.md) | Panduan lengkap bahasa: tipe data, `let mut`, `struct`/`extend`, `enum`/`match`, `T ! E`, `interface`, concurrency & FFI. |
+| [guides/language-guide.md](./guides/language-guide.md) | Panduan lengkap bahasa: tipe data, `let mut`, `struct`/`extend`, `enum`/`match`, `T ! E`, generics, concurrency & FFI. |
+| [guides/libraries.md](./guides/libraries.md) | Referensi lengkap **19 modul internal `std/*`** (built-in) beserta API & resolusi global. |
+| [guides/external-libs.md](./guides/external-libs.md) | Panduan instalasi (`arca.toml`), prasyarat OS, & API **15 package eksternal `libs/*`** (Backend, Desktop, IoT & `--no-std`). |
 | [guides/modules-and-imports.md](./guides/modules-and-imports.md) | Panduan `import`/`export`, struktur paket `arca.toml`, `[c_sources]`, cache global, & perintah CLI `arca`. |
 
 ## 2. Arsitektur Bahasa & Keputusan Desain (`design/`)
