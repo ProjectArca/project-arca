@@ -5,6 +5,7 @@ import { EcosystemSection } from './components/EcosystemSection'
 import { HeaderBar } from './components/HeaderBar'
 import { SyntaxReference } from './components/SyntaxReference'
 import { WikiView } from './components/WikiView'
+import { findWikiArticle } from './data/librariesData'
 
 function parseWikiHash(): string | null {
   const h = window.location.hash
@@ -25,6 +26,21 @@ export function App() {
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
+
+  useEffect(() => {
+    const metaDesc = document.querySelector('meta[name="description"]')
+    if (wikiSlug) {
+      const article = findWikiArticle(wikiSlug)
+      document.title = `Arca Wiki — ${article.title} (v0.2027.01)`
+      metaDesc?.setAttribute('content', `${article.title}: ${article.summary}`)
+    } else {
+      document.title = 'Arca v0.2027.01 — Zero-GC Systems-to-Web Language · Native Speed'
+      metaDesc?.setAttribute(
+        'content',
+        'Arca compiles TypeScript-and-Go ergonomics to native C (-O3), Cranelift, WASM, and --no-std MCUs with zero Garbage Collector: 90.7k–119k RPS, 4.8 MB RSS, 80 KB binaries, generics, and 34 built-in & ecosystem libraries.',
+      )
+    }
+  }, [wikiSlug])
 
   const openWiki = (slug: string) => {
     setWikiSlug(slug)
@@ -246,7 +262,11 @@ export function App() {
             <span>Arca Systems-to-Web Language · Dual C &amp; Cranelift Backends</span>
           </div>
           <div className="footer-right">
-            <span>Custom Arca Lexer Engine · 0 external highlighter dependencies</span>
+            <a href="/llms.txt">llms.txt</a>
+            <span>·</span>
+            <a href="/llms-full.txt">llms-full.txt</a>
+            <span>·</span>
+            <a href="/sitemap.xml">sitemap.xml</a>
           </div>
         </div>
       </footer>

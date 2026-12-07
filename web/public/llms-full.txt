@@ -1,0 +1,610 @@
+# Arca (`v0.2026.13`) — AI Agent & Human Quick Reference
+Native systems language (AIR -> C / LLVM / WASM), zero GC, manual/arena memory, zero-cost C FFI.
+Golden rule for AI Agents: NEVER hallucinate syntax, NEVER emit `extern fn` in application code, ALWAYS run `arca check --json <file>` to verify before running.
+
+## 1. Program Structure & Declarations
+- Functions: `fn add(a: i64, b: i64) -> i64 { a + b }` (last expression is implicit return; explicit `return expr` works).
+- Function pointers: `fn(A, B) -> R` as parameters/variables (`let f: fn(i32) -> i32 = double_val; f(21)`).
+- Entry point: `fn main() { ... }`, `fn main() -> i32 { ... }`, `fn main() -> i32 ! string { ... }`, or `fn main() -> void ! string { ... }` (`?` works directly in `main`, printing `ERROR: <err>` to stderr and exiting 1 on error).
+- Variables: `let x = 10`, `let x: i64 = 10`, `let mut count: i64 = 0`, `const MAX = 100`. Compound assignment `+=`, `-=`, `*=`, `/=` supported (and `+=` for string concatenation). `let mut` is **enforced** by the typechecker (`E0213` on reassigning immutable `let`).
+- No semicolons in canonical style (the parser accepts `;` as an optional separator, e.g. two statements on one line — `arca fmt` removes them).
+- Primitive types: `i8`, `i16`, `i32`, `i64`, `u8`, `u16`, `u32`, `u64`, `f32`, `f64`, `bool`, `string`, `char`, `void`.
+- Native string ops & template literals: `+` / `+=` concatenate strings; `==` and `!=` compare string contents by value; backtick template strings `` `{"ms":${ms},"ok":${ok}}` `` interpolate `string`/`i32`/`i64`/`f64`/`bool` without escaping `"`.
+- Structs & Methods:
+  ```arca
+  export struct Counter { value: i64 }
+  extend Counter {
+      export fn inc(self, delta: i64) -> i64 { self.value + delta }
+  }
+  let c = Counter { value: 10 }
+  ```
+- Interfaces & Dynamic Dispatch:
+  ```arca
+  interface Greeter { fn greet(self) -> string }
+  struct Bot implements Greeter { name: string }
+  extend Bot { fn greet(self) -> string { "Hi " + self.name } }
+  fn say(g: dyn Greeter) { println(g.greet()) }
+  ```
+- Generics (Monomorphized Structs, `extend`, and Functions):
+  ```arca
+  struct Box<T> { val: T }
+  extend Box<T> { fn get(self) -> T { self.val } }
+  fn identity<T>(x: T) -> T { x }
+  let b = Box<i64> { val: 42 }
+  let inferred = identity("arca")
+  ```
+- Enums & Match — variant access uses a DOT (`.`), payloads destructure in patterns, `_` is the wildcard, and `match` on an `enum` must be exhaustive (`E0214` if variants are missing without `_`):
+  ```arca
+  enum Status { Ok, Err(i32) }
+  match s {
+      Status.Ok => 0,
+      Status.Err(code) => code,
+      _ => -1,
+  }
+  ```
+
+## 2. Control Flow, Error Handling & Memory
+- Branches & Loops:
+  - `if cond { ... } else { ... }`
+  - `while cond { ... }` (`let mut i = 0; while i < 10 { i += 1 }`)
+  - `loop { if done { break } }` (`continue` supported)
+  - **There is NO `for x in range` loop.** Use `while` or `loop`.
+- Checked Error Unions (`T ! E`) — **preferred over exceptions**:
+  ```arca
+  fn divide(a: i64, b: i64) -> i64 ! string {
+      if b == 0 { return fail("division by zero") }
+      a / b
+  }
+  fn caller() -> i64 ! string {
+      let x = divide(10, 2)?
+      x + 1
+  }
+  // Inspect manually: let r = divide(6, 0); if r.is_err { ... }
+  ```
+- Exceptions & Cleanup: `try { throw 7 } catch e { e }` and `defer cleanup(fd)` (runs on scope/function exit).
+- Structured Concurrency: `spawn { work(arg) }` (captures outer scalar args into task).
+
+## 3. Modules, Packages & Zero-`extern fn` Rule
+- Import from stdlib or dependency declared in `arca.toml`:
+  ```arca
+  import { len, contains, trim, to_string, parse_i64 } from "std/string"
+  import { read, write, exists, mkdir_all, list_dir, remove } from "std/fs"
+  import { App } from "arca-web"
+  ```
+- Exporting from library (`libs/*/src/lib.arca`): `export fn ...`, `export struct ...`.
+- **CRITICAL**: Application code (`showcases/`, user apps) MUST contain **0 `extern fn`** declarations. Wrap all C FFI inside `library/std/*` or `libs/*/src/*`.
+
+## 4. Standard Library (`library/std/*.arca`)
+- `std/string`: `len(s)`, `is_empty(s)`, `eq(a, b)`, `trim(s)`, `contains(s, sub)`, `starts_with(s, p)`, `ends_with(s, suf)`, `concat(a, b)`, `join(a, sep, b)`, `find(s, needle)`, `rfind(s, ch)`, `count(s, sub)`, `sub(s, start, end)`, `slice(s, start)`, `left(s, n)`, `right(s, n)`, `split(s, delim, idx)`, `split_count(s, delim)`, `replace(s, from, to)`, `repeat(s, n)`, `lower(s)`, `upper(s)`, `format(fmt, arg)`, `format2(fmt, a, b)`, `to_string(n)`, `parse_int(s)`, `parse_i64(s)`.
+- `std/fs`: `exists(p)`, `is_file(p)`, `is_dir(p)`, `size(p)`, `modified_ms(p)`, `read(p)`, `write(p, data)`, `append(p, data)`, `remove(p)`, `remove_dir(p)`, `mkdir(p)`, `mkdir_all(p)`, `rename(a, b)`, `copy(src, dst)`, `list_dir(p)`.
+- `std/path`: `join(a, b)`, `filename(p)`, `parent(p)`, `extension(p)`, `stem(p)`, `normalize(p)`, `is_absolute(p)`.
+- `std/env`: `get(name)`, `get_or(name, fallback)`, `set(name, val)`, `load_dotenv(path)` (`void ! string`), `current_dir()`, `arg_count()`, `args(i)`.
+- `std/time`: `now_ms()`, `now_ns()`, `unix_ms()`, `sleep(ms)`, `format_iso8601(ms)`, `parse_iso8601(s)` (`i64 ! string`), `Instant.now()` / `.elapsed_ms()` / `.elapsed_ns()`.
+- `std/regex`: `let re = Regex.compile(pat)?; re.is_match(s); re.find(s); re.replace_all(s, repl); re.free()`.
+- `std/json`: `get(json, key)`, `escape(s)`, `quote(s)`, `url_encode(s)`, `url_decode(s)`.
+- `std/io`: `read_line()`, `stdout_write(s)`, `stderr_write(s)` (plus builtins `println(...)`, `print(...)`).
+- `std/os` / `std/process`: `arch()`, `name()`, `cpu_count()`, `run(cmd)`, `output(cmd)`, `exit(code)`.
+- `std/random` / `std/net` / `std/bytes` / `std/log`: `next_u64()`, `hex(n)`, `uuid_v4()`, `TcpListener`, `connect`/`recv`/`send`/`close`, `ByteBuf.new()`/`.from_hex(hx)`/`.write_u16_be(v)`/`.read_f32_le()`, `crc16_modbus(buf)`, `crc32(buf)`, `info_json`/`warn_json`/`error_json`.
+- `std/testing`: `assert_eq(a, b)`, `assert_eq_str(a, b)`, `assert_true(c, msg)`, `assert_false(c, msg)`, `assert_contains(s, sub)`, `checks()`, `failures()`, `report(name)`.
+
+## 5. Manifest (`arca.toml`) & Lockfile (`arca.lock`)
+```toml
+[package]
+name = "my-app"
+version = "0.2026.12"
+arca = "0.2026.12"
+edition = "2026"
+
+[dependencies]
+arca-web = { path = "../libs/arca-web" }
+my-lib = { git = "https://github.com/org/my-lib.git", tag = "0.2026.12" }
+
+[c_sources]
+files = ["csrc/helper.c"]
+include_dirs = ["csrc"]
+flags = ["-O2"]
+```
+- Git deps auto-clone into `~/.arca/pkg/<name>-<tag>` and generate `arca.lock`. C object caches live in `~/.arca/cache/`.
+
+## 6. CLI & AI Self-Healing Loop
+- `arca check --json <file>`: Returns `[]` (exit 0) or `[{"file","line","col","code","message","hint"}]` (exit 1).
+- `arca fmt <file|dir>`: Canonical 4-space K&R formatter preserving comments and newlines.
+- `arca build <file> [--emit-c|--emit-dts|--embed-dir=DIR|--backend=c|wasm|llvm|--cc=CC|-O<level>]`: Compiles to an OPTIMIZED native binary (`build/output`). Default C level is `-O3`; accepts `-O0|-O1|-O2|-O3|-Os|-Oz`. Log line shows the toolchain, e.g. `[arca-backend] C Backend (zig cc -O3)`.
+- `arca run <file>`: unoptimized (`-O0`) for a fast edit loop; pass `-O3` to match `build`.
+- `ARCA_CACHE_DIR=<dir>`: redirects the object cache (hermetic builds, benchmarks, CI) — default `~/.arca/cache`.
+- `arca run <file>` / `arca test <dir>` / `arca lsp`.
+
+## 7. Anti-Hallucination Checklist (Do NOT Write These)
+1. **No Rust macros**: NO `println!("...", x)`, `vec![]`, `format!("...")`. Use `println(x)` or `format("hi {}", x)` from `std/string`.
+2. **Everything uses `.`**: instance methods (`c.inc(2)`), static constructors (`Server.bind(8080)`, `Database.open(p)`, `Instant.now()`) AND enum variants (`Status.Ok`, `Status.Err(42)`). There is **NO `::` operator** — `Status::Ok` is a parse error. Stdlib functions are imported directly (`import { read } from "std/fs"`).
+3. **Strings are `const char*` values**: Compare with `s == "ok"`, concatenate with `"a" + "b"`, convert int with `to_string(n)`.
+4. **Error handling**: `T ! E` with `return fail("msg")` and `?` propagation is the ONLY official error mechanism (a bare `return "msg"` in a `T ! E` function is also accepted; `fail(...)` is canonical). Do NOT wrap `T ! E` in `try/catch` (`try/catch` is only for `throw`). There is no `Result<T, E>` type.
+5. **Comments & Keywords**: Only `// line comments` are valid syntax everywhere. Avoid reserved keywords like `group` (use `scope` instead). Keep every `.arca` file <= 400 lines.
+
+## 8. Official Frameworks (`libs/*`, Zero `extern fn` in Apps)
+- **`arca-web`** (`App`, `Router`, `Context`, `JsonBuilder`, `Cors`, `Logger`, `BearerAuth`, `RateLimiter`):
+  - Preferred function-pointer routing (`:param`, `*wildcard`): `let app = App.bind(port)?`; `app.get_fn("/json", handle_json)` / `.post_fn(...)` / `.put_fn(...)` / `.patch_fn(...)` / `.delete_fn(...)`; `let api = app.scope("/api"); api.get_fn("/users/:id", handle_user)`; run with `app.serve()`, `app.next()`, or timed `app.next_timeout(ms)` + `if ctx.is_valid() { app.dispatch_fn(ctx) }` (zero magic route IDs). Legacy numeric IDs (`app.get("/x", 1)` + `app.dispatch(ctx)`) remain supported.
+  - Standalone router: `let r = Router.new()`; `.get(...)` / `.options(...)` / `.any(...)` / `.match_req(req)` / `.param("id")`.
+  - Middleware: `cors()`, `Cors.with_origin(o)`, `logger()`, `bearer_auth(tok)`, `rate_limiter(max, win_ms)`. On context: `ctx.use_cors(c)`, `ctx.use_auth(auth)`, `ctx.use_rate_limit(rl)` (return `false` if middleware already replied).
+  - Context & Streaming: `let ctx = app.next()` (auto-resets per-request arena on next iteration) or `Context.from_logged(req, log)`; `.param("id")`, `.header(k)`, `.json_str(k)`, `.reply_json(200, body)`, `.reply_text(200, body)`, `.reply_embedded("/index.html")` (`--embed-dir`), `let s = ctx.sse(); s.send("ev", data); s.close()`.
+  - JSON builder: `let jb = JsonBuilder.begin(); jb.str("k", "v"); jb.num("n", 1); jb.flag("ok", true); jb.build()`.
+  - WebSocket (RFC 6455): `let ws = ctx.upgrade_ws()?; let msg = ws.recv(); ws.send("hi"); ws.close()`.
+- **`arca-pg`** (`PgDatabase`, `PgPool`, `PgTransaction`, `PgParams`, `PgResult`, `PgQueryBuilder`, `PgMigrator`, `parse_dsn`):
+  - `let db = PgDatabase.connect(dsn)?`; `let tx = PgTransaction.begin(db)?; defer tx.auto_rollback(); ...; tx.commit()?`; `let qb = PgQueryBuilder.select("users", "id, name"); qb.where_eq("status", "active"); qb.query(db)?`.
+- **`arca-redis`** (`Redis`):
+  - `let r = Redis.connect(host, port)?; defer r.close(); r.ping()?; r.set("k", "v")?; r.set_ex("k", "v", 60)?; r.get("k")?; r.incr("hits")?; r.del("k")?; r.publish("ch", "msg")?; r.subscribe("ch")?`.
+- **`arca-validate`** (`Schema`):
+  - `let s = Schema.object().field_str("name", 2, 40, true).field_email("email").field_i64("age", 18, 120); defer s.free(); s.validate(json_body)?`.
+- **`arca-sqlite`** (`Database`, `Pool`, `Transaction`, `Statement`, `Row`, `QueryBuilder`, `Migrator`):
+  - `let db = Database.open(path)?` (WAL enabled); `let tx = Transaction.begin(db)?`; `defer tx.auto_rollback()`; `tx.exec(sql)?`; `tx.commit()?`.
+  - Parameterized CRUD (SQLi-safe, call `qb.free()`, and `Statement.exec()?` auto-finalizes): `let qb = QueryBuilder.select("users", "id, name"); qb.where_eq("name", v); ...; let st = qb.query(db)?;` / `qb.exec(db)?`.
+  - Migrations: `let m = Migrator.new(db)?`; `m.apply(1, "init", sql)?` (idempotent via `_arca_migrations`).
+- **`arca-cli-kit`** (`CliApp`, `Command`):
+  - `let app = CliApp.new("name", "0.1.0", "desc")`; `.flag_str(long, short, req, def, desc)`, `.flag_i32(...)`, `.flag_bool(long, short, desc)`, `.arg(name, req, desc)`.
+  - Subcommands: `let sub = app.command("serve", "desc"); sub.flag_i32("port", "p", false, 8080, "Port"); sub.arg("db", true, "DB")`.
+  - Parse OS argv: `if !app.parse_os()? { return 0 }` (`false` = `--help`/`--version` printed -> exit 0); read `app.subcommand()`, `app.get_str(k)`, `app.get_i32(k)`, `app.get_bool(k)`, `app.pos(i)`, `app.free()`.
+- **`arca-crypto`** (`sha256_hex`, `hmac_sha256_hex`, `jwt_verify_hs256`, `constant_time_eq`, `uuid_v4`, `random_hex`, `Aes256Gcm`): ALWAYS use `constant_time_eq(a, b)` for secret/token comparison.
+- **`arca-cbor` / `arca-mqtt` / `arca-serial` / `arca-hw` / `arca-modbus` / `arca-hal` (IoT & Embedded):**
+  - `CborDoc.new()` (RFC 8949), `MqttClient.connect(h, p, id)`/`.connect_with_lwt(...)`/`.offline_with_lwt(...)`/`.subscribe`/`.publish`/`.publish_bytes`/`.poll`, `SerialPort.open(tty, baud)`, `GpioPin` / `I2cBus` / `SpiBus` (Linux `/dev/*`), `ModbusTcp.connect(h, p)` / `ModbusRtu.new(port, ms)`, and `--no-std` `interface DigitalOutput`/`DigitalInput`/`I2c`/`Spi`/`Uart`/`Delay` + `arca-hal/sensors` (`sht31_decode`, `bme280_decode_adc20`).
+
+---
+
+# Arca v0.2027.01 — First Public Release
+
+> **Rust performance. Go simplicity. Built for humans and AI.**
+
+We are excited to announce **Arca v0.2027.01**, the first public release of the Arca programming language. Arca compiles to native binaries (via C / `zig cc`, Cranelift dev backend, and WASM) with **zero Garbage Collector**, **Per-Request / Per-Frame Arena memory management**, and **Zero-Cost C FFI**—designed from the ground up for both human developers and AI coding agents.
+
+---
+
+## Quick Install
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/ProjectArca/project-arca/main/scripts/install.sh | sh
+```
+
+*Supports macOS (`arm64`) and Linux (`x86_64`, `aarch64`) with automatic SHA-256 checksum verification and automatic global `PATH` configuration (`~/.arca/bin` + `~/.local/bin/arca`).*
+
+---
+
+## Performance Highlights
+
+Audited head-to-head on Apple M1 (8-core, 8 GB RAM, macOS `darwin/arm64`) against Bun `1.4.2`, Go `1.27.1`, and Rust `1.100.1` using persistent keep-alive connections, interleaved rounds, and production release flags (`-O3` default for `arca build`).
+
+| Category / Metric | Arca `v0.2027.01` | Highlights |
+| --- | --- | --- |
+| **HTTP API (`c=10`)** | **90,754 RPS** | `#1` overall (`arca-web` multi-core `SO_REUSEPORT`) |
+| **HTTP API (`c=50`)** | **62,412 RPS** | `p99 1.68 ms`, `0` errors / 40,000 requests |
+| **HTTP Memory Footprint** | **4.8 MB Peak RSS** | `1.9 MB` Idle RSS — lowest memory footprint |
+| **Warm Build Time** | **162 ms** | `#1` overall (content-addressed object cache) |
+| **Release Binary Size** | **80 KB** | `#1` overall — 21.2x smaller than Rust, 67.7x smaller than Go |
+| **Cold Start (median 5)** | **6.96 ms** | Min `4.36 ms`, first launch `8.74 ms` |
+| **SQLite WAL (50k ins / 10k read)** | **40 ms / 27 ms** | `4.62 MB` Peak RSS via Zero-Cost C FFI |
+| **Compute (Primes <= 200k)** | **5 ms** | On par with Rust (`mem2reg` + typed binary ops) |
+| **SHA-256 (1 MB x 100)** | **74 ms** | Hardware-accelerated via OpenSSL EVP |
+
+Full methodology and raw data are available in [`docs/reports/benchmark-report.md`](https://github.com/ProjectArca/project-arca/blob/main/docs/reports/benchmark-report.md).
+
+---
+
+## Language & Compiler Features
+
+Arca enforces the **"One Obvious Way"** philosophy—clean, low-token syntax verified by `arca check --json` and `arca fmt`:
+
+* **Parametric Generics & Type Inference:** Full support for generic `struct Box<T>`, `extend Box<T>`, `struct Pair<A, B>`, `fn identity<T>`, nested generics (`Box<Box<i64>>`), and automatic type argument inference via HIR monomorphization (`zero` runtime overhead).
+* **Unified Error Handling (`T ! E`):** Single canonical error model using `?`, `fail(...)`, lexical `defer`, and `fn main() -> i32 ! string` with automatic error printing and exit code `1`.
+* **Ergonomic Daily Syntax:** No semicolons, strict `let mut` enforcement (`E0213`), exhaustive `match` with enum payload destructuring (`Status.Err(code) => code`, `E0214`), compound assignments (`+=`, `-=`, `*=`, `/=`), backtick template literals (`` `{"id":${id}}` ``), and dot-only (`.`) member/enum access.
+* **First-Class Function Pointers:** Direct handler-based routing (`app.get_fn("/users/:id", handle_user)`) with zero magic numbers.
+* **Static & Dynamic Dispatch:** Static monomorphization by default for `interface`, with opt-in `dyn Interface` fat pointers.
+* **Strict Application Boundary:** Zero `extern fn` required in application code; all C/OS interop is encapsulated inside typed `std/*` and `libs/*` packages.
+
+---
+
+## Ecosystem & IoT Stack
+
+All official packages are published under [`ProjectArca`](https://github.com/ProjectArca) and verified with end-to-end tests (`0 extern fn` in consumer code):
+
+* **Backend & Web:**
+  * `arca-web` — Multi-core `SO_REUSEPORT` (`kqueue`/`epoll`) HTTP/1.1 & WebSocket (RFC 6455) framework with radix router, middleware, and SSE.
+  * `arca-sqlite` & `arca-pg` — SQLite WAL and PostgreSQL (`libpq`) clients with `Transaction`, `QueryBuilder`, and `Migrator`.
+  * `arca-redis` — RESP2/RESP3 client for Redis/Valkey/ArcaKV.
+  * `arca-crypto` — OpenSSL 3.5.2 with Post-Quantum Cryptography (`ML-DSA-65`, `ML-KEM-768`), `Ed25519`, `AES-256-GCM`, `SHA-256`, JWT HS256, and `constant_time_eq`.
+  * `arca-validate` & `arca-cli-kit` — Declarative JSON/config schema validation and typed CLI flag/subcommand framework.
+* **Desktop & Native:**
+  * `arca-desk` — Cross-platform WebView desktop apps (`WKWebView` on macOS, `WebKitGTK` on Linux, `WebView2` on Windows) with safe JSON IPC.
+  * `arca-native` — `FrameArena` O(1) per-frame allocator, ARM NEON SIMD, and 2D native windowing.
+* **IoT, Edge & Bare-Metal (`--no-std`):**
+  * `arca-mqtt` — MQTT v3.1.1 / v5.0 client with TLS, LWT, QoS 0/1, offline queueing, and binary payload support.
+  * `arca-modbus` — Industrial Modbus TCP & RTU client.
+  * `arca-serial` — Cross-platform UART / RS-485 (`termios` POSIX + Win32 `DCB`).
+  * `arca-hw` — Linux Edge GPIO (`libgpiod` v2), I2C, and SPI (`ioctl`).
+  * `arca-cbor` & `std/bytes` — RFC 8949 CBOR codec, binary endianness buffer, `crc16_modbus`, and `crc32`.
+  * `arca-hal` — `--no-std` hardware abstraction traits (`DigitalOutput`, `I2c`, `Spi`, `Uart`, `Delay`) with SHT31 & BME280 integer drivers, cross-compiled and verified on **ARM Cortex-M0+ (RP2040)** and **RISC-V 32-bit (ESP32-C3)** with `0` `malloc`/libc symbols.
+* **Production Showcases (`showcases/examples/`):** `LumbungS3` (S3-compatible object storage), `MyAiRouter` (multi-provider AI gateway), `ArcaEdge` (offline-first Modbus -> SQLite WAL -> MQTT CBOR IoT gateway), `ArcaKV` (RESP2 server), `KilatJS` (SSR/API port), and `ArcaNotes` (desktop app).
+
+---
+
+## Security & Hardening
+
+Arca is built to be **secure by default**, backed by a full white-box audit ([`docs/reports/security-audit.md`](https://github.com/ProjectArca/project-arca/blob/main/docs/reports/security-audit.md)) and automated DevSecOps gates (`scripts/check_sec.sh`):
+
+* **Default Binary Mitigations:** All `arca build` binaries compile with `-fstack-protector-strong`, `-fPIE`, `-D_FORTIFY_SOURCE=2`, and Linux `-pie -Wl,-z,relro,-z,now,-z,noexecstack`.
+* **Crypto & Auth Hygiene:** Constant-time comparison (`CRYPTO_memcmp`) for all tokens/signatures, strict JWT `alg == "HS256"` + `exp` validation, and `OPENSSL_cleanse` on sensitive key buffers.
+* **Network & Protocol Guards:** HTTP `16 KB` header cap, anti-request-smuggling, CRLF/bare-LF rejection, SSRF protection (`169.254.0.0/16`), path traversal canonicalization, and strict SQL identifier whitelisting.
+* **Sanitizers & Fuzzing:** Differential oracle tested under `ASan + UBSan`, parser recursion depth limits (`MAX_PARSE_DEPTH = 256`), and **10M+ fuzzing iterations** (`fuzz_json_parser` 6.68M, `fuzz_http_parser` 2.34M, `fuzz_lexer_parser` 1.89M) with **0 crashes**.
+
+---
+
+## Developer Experience & Documentation
+
+* **Language Server (`arca lsp`):** Real-time diagnostics, hover types, go-to-definition, autocomplete, and formatting.
+* **Editor Extensions:** Official extensions for **VS Code** (`editors/vscode-arca/`) and **Zed** (`editors/zed-arca/`).
+* **Design Docs & AI Reference:** Complete 10-document Architecture Decision Records in `docs/design/`, verified `docs/guides/language-guide.md`, and `docs/llms.txt` for AI coding assistants.
+
+---
+
+## Checksums & Artifacts
+
+Release tarballs (`arca-v0.2027.01-darwin-arm64.tar.gz`, `arca-v0.2027.01-linux-x86_64.tar.gz`, `arca-v0.2027.01-linux-aarch64.tar.gz`) and `SHA256SUMS.txt` are attached below.
+
+---
+
+# Arca Standard Library (`std/*` — Internal Libraries)
+
+All **19** standard library modules ship built into the Arca toolchain (`~/.arca/library/std/` when installed globally, or `arca/library/std/` in-repo). No `arca.toml` dependency entry is required—import them directly with `"std/<module>"`.
+
+> **Note for Bare-Metal (`--no-std`):** Firmware targets compiled with `arca build --no-std` omit OS-dependent `std/*` runtime headers (`libc`/`malloc`) and use interface-driven libraries such as [`arca-hal`](./external-libs.md#15-arca-hal) instead.
+
+---
+
+## Installation & Resolution Order
+
+`std/*` requires **zero external installation**:
+
+```arca
+import { len, trim, to_string, parse_i64 } from "std/string"
+import { read, write, exists, mkdir_all } from "std/fs"
+import { ByteBuf, crc16_modbus, crc32 } from "std/bytes"
+```
+
+When `arca` compiles your file, `arca-modules` resolves `"std/<name>"` automatically in order:
+1. `--std-dir` / `$ARCA_STD_DIR`
+2. `$ARCA_LIB_DIR/std`
+3. `./library/std` (in-repo development)
+4. Adjacent `library/std` relative to the canonicalized `arca` binary
+5. `~/.arca/library/std` (global `install.sh` toolchain directory)
+
+---
+
+## Complete Internal Module Index (19 Modules)
+
+| Module | Primary Exports | Runtime Requirement |
+| :--- | :--- | :--- |
+| `std/alloc` | `Arena` (`.new`, `.alloc`, `.reset`, `.destroy`), `Pool` | Standard runtime |
+| `std/async` | `Future` (`.create`, `.complete`, `.wait`) | Standard runtime + threads |
+| `std/bytes` | `ByteBuf`, `crc16_modbus`, `crc32` | Standard runtime |
+| `std/collections` | `Vec`, `List`, `Queue`, `Deque`, `HashMap`, `StringMap`, `HashSet` | Standard runtime |
+| `std/env` | `get`, `get_or`, `set`, `current_dir`, `arg_count`, `args`, `load_dotenv` | OS environment |
+| `std/fs` | `exists`, `is_file`, `is_dir`, `size`, `modified_ms`, `read`, `write`, `append`, `remove`, `remove_dir`, `mkdir`, `mkdir_all`, `rename`, `copy`, `list_dir` | POSIX / Win32 FS |
+| `std/http` | `Request`, `Response`, `Router`, `Headers`, `Cookie`, `Middleware`, `WebSocket`, `SSE`, `ServerConfig`, `serve`, `get`, `post`, `sse_begin`, `sse_send`, `stream_forward` | POSIX / Win32 sockets |
+| `std/io` | `read_line`, `stdout_write`, `stderr_write` *(plus builtins `print`, `println`)* | Standard I/O |
+| `std/json` | `get`, `escape`, `quote`, `url_encode`, `url_decode` | Standard runtime |
+| `std/log` | `info`, `warn`, `failure`, `debug`, `info_json`, `warn_json`, `error_json` | Standard I/O |
+| `std/net` | `TcpListener` (`.bind`, `.accept`, `.close`), `connect`, `recv`, `send`, `close` | TCP/IP sockets |
+| `std/os` | `arch`, `name`, `cpu_count` | OS metadata |
+| `std/path` | `join`, `filename`, `parent`, `extension`, `stem`, `normalize`, `is_absolute` | Path strings |
+| `std/process` | `run`, `output`, `exit` | OS subprocesses |
+| `std/random` | `next_u64`, `hex`, `uuid_v4` | OS CSPRNG |
+| `std/regex` | `Regex` (`.compile`, `.is_match`, `.find`, `.replace_all`, `.free`) | Linear-time POSIX ERE shim |
+| `std/string` | `len`, `is_empty`, `eq`, `trim`, `contains`, `starts_with`, `ends_with`, `concat`, `join`, `find`, `find_from`, `rfind`, `count`, `sub`, `slice`, `left`, `right`, `split`, `split_count`, `replace`, `repeat`, `lower`, `upper`, `format`, `format2`, `to_string`, `parse_int`, `parse_i64` | Standard runtime |
+| `std/testing` | `assert_eq`, `assert_eq_str`, `assert_true`, `assert_false`, `assert_contains`, `checks`, `failures`, `report` | Standard runtime |
+| `std/time` | `now_ms`, `now_ns`, `unix_ms`, `sleep`, `format_iso8601`, `parse_iso8601`, `Instant` (`.now`, `.elapsed_ms`) | Monotonic + wall clock |
+
+---
+
+## Module Reference & Usage
+
+### `std/alloc`
+Manual bump-arena and fixed-block pool helpers alongside Arca's automatic Per-Request Arena.
+```arca
+import { Arena, Pool } from "std/alloc"
+
+let arena = Arena.new()
+let ptr = arena.alloc(128)
+arena.reset()
+arena.destroy()
+```
+
+### `std/async`
+Thread-safe one-shot synchronization handle (`Future`).
+```arca
+import { Future } from "std/async"
+
+let f = Future.create()
+f.complete(42)
+let v = f.wait()
+```
+
+### `std/bytes`
+Mutable binary buffer with explicit big/little-endian codecs, IEEE-754 float packing, hex conversion, Modbus CRC-16, and IEEE CRC-32.
+- Constructors: `ByteBuf.new()`, `ByteBuf.from_str(s)`, `ByteBuf.from_hex(hx)` (`ByteBuf ! string`)
+- Writers: `.write_u8(v)`, `.write_u16_be(v)`, `.write_u16_le(v)`, `.write_u32_be(v)`, `.write_f32_le(v)`, `.write_f64_be(v)`, `.write_str(s)`, `.append(other)`
+- Readers & cursor: `.len()`, `.pos()`, `.seek(off)`, `.at(idx)`, `.read_u8()`, `.read_u16_be()`, `.read_u16_le()`, `.read_u32_be()`, `.read_f32_le()`, `.read_f64_be()`, `.read_str(n)`, `.slice(start, end)`, `.to_hex()`, `.to_str()`, `.free()`
+- Checksums: `crc16_modbus(buf) -> u16`, `crc32(buf) -> u32`
+
+### `std/collections`
+Concrete C-backed data structures without GC pauses:
+- `Vec`: `.new()`, `.push(val)`, `.len()`, `.get(idx)`, `.pop()`, `.free()`
+- `List` & `Deque`: `.new()`, `.push_back(v)`, `.push_front(v)`, `.pop_back()`, `.pop_front()`, `.len()`, `.free()`
+- `Queue`: `.new()`, `.push(v)`, `.pop()`, `.len()`, `.free()`
+- `HashMap`: `.new()`, `.insert(k, v)`, `.get(k)`, `.contains(k)`, `.remove(k)`, `.len()`, `.free()`
+- `StringMap`: `.new()`, `.set(k, v)`, `.get(k)`, `.contains(k)`, `.remove(k)`, `.len()`, `.key_at(i)`, `.val_at(i)`, `.free()`
+- `HashSet`: `.new()`, `.add(k)`, `.contains(k)`, `.len()`, `.free()`
+
+### `std/env`, `std/os` & `std/process`
+- `std/env`: `get(name)`, `get_or(name, fallback)`, `set(name, val)`, `current_dir()`, `arg_count()`, `args(idx)`, `load_dotenv(path)` (`void ! string`)
+- `std/os`: `arch()` (`"arm64"`/`"x86_64"`), `name()` (`"darwin"`/`"linux"`/`"windows"`), `cpu_count()`
+- `std/process`: `run(cmd) -> i32`, `output(cmd) -> string`, `exit(code)`
+
+### `std/fs` & `std/path`
+- `std/fs`: `exists(p)`, `is_file(p)`, `is_dir(p)`, `size(p)`, `modified_ms(p)`, `read(p)`, `write(p, data)`, `append(p, data)`, `remove(p)`, `remove_dir(p)`, `mkdir(p)`, `mkdir_all(p)`, `rename(a, b)`, `copy(src, dst)`, `list_dir(p)`
+- `std/path`: `join(a, b)`, `filename(p)`, `parent(p)`, `extension(p)`, `stem(p)`, `normalize(p)`, `is_absolute(p)`
+
+### `std/io` & `std/log`
+- `std/io`: `read_line() -> string`, `stdout_write(s)`, `stderr_write(s)` (alongside compiler builtins `print` and `println`).
+- `std/log`: text loggers (`info`, `warn`, `failure`, `debug`) and structured NDJSON loggers (`info_json(msg, fields_json)`, `warn_json`, `error_json`).
+
+### `std/json` & `std/regex`
+- `std/json`: bounds-checked JSON extractor & escaping (`get(json, key)`, `escape(s)`, `quote(s)`, `url_encode(s)`, `url_decode(s)`).
+- `std/regex`: ReDoS-safe regular expressions (`let re = Regex.compile("...")?; re.is_match(s); re.find(s); re.replace_all(s, repl); re.free()`).
+
+### `std/net` & `std/http`
+- `std/net`: blocking TCP primitives (`TcpListener.bind(port)`, `.accept()`, `.close()`, `connect(host, port)`, `send(fd, data)`, `recv(fd)`, `close(fd)`).
+- `std/http`: lightweight standard HTTP client/server utilities (`get(url)`, `post(url, ct, body)`, `serve(port)`, `Response.json(body)`, `Headers`, `Cookie`, `SSE`, `stream_forward`). For production multi-core `kqueue`/`epoll` services, use [`arca-web`](./external-libs.md#1-arca-web).
+
+### `std/random`, `std/string`, `std/time` & `std/testing`
+- `std/random`: `next_u64() -> i64`, `hex(n) -> string`, `uuid_v4() -> string`
+- `std/string`: full string manipulation (`len`, `trim`, `contains`, `starts_with`, `ends_with`, `concat`, `join`, `find`, `find_from`, `rfind`, `count`, `sub`, `slice`, `left`, `right`, `split`, `split_count`, `replace`, `repeat`, `lower`, `upper`, `format`, `format2`, `to_string`, `parse_int`, `parse_i64`)
+- `std/time`: `now_ms()`, `now_ns()`, `unix_ms()`, `sleep(ms)`, `format_iso8601(ms)`, `parse_iso8601(s)` (`i64 ! string`), and `Instant.now()` / `.elapsed_ms()`
+- `std/testing`: `assert_eq`, `assert_eq_str`, `assert_true`, `assert_false`, `assert_contains`, `checks()`, `failures()`, `report(name)`
+
+---
+
+## See Also
+- [**External Ecosystem Libraries (`libs/*` — 15 Packages)**](./external-libs.md)
+- [**Modules, Packages & `arca.toml` Guide**](./modules-and-imports.md)
+- [**Language Guide**](./language-guide.md)
+
+---
+
+# Arca External Ecosystem Libraries (`libs/*` — Installation & API Reference)
+
+All **15** official external libraries encapsulate native C, OS, and hardware bindings behind typed Arca interfaces so your application keeps **0 `extern fn`** declarations and compiles with Zero-Cost C FFI (`[c_sources]`).
+
+> **Internal Standard Library (`std/*`):** For built-in zero-install modules (`std/string`, `std/fs`, `std/bytes`, etc.), see [`libraries.md`](./libraries.md).
+
+---
+
+## How Installation Works (`arca.toml` + `arca.lock`)
+
+Add dependencies in your project's `arca.toml`. On your first `arca check`, `arca run`, or `arca build`, Arca automatically fetches remote Git packages into `~/.arca/pkg/<name>-<tag>/`, compiles their OS-appropriate `[c_sources]`, and pins the commit SHA in `arca.lock`:
+
+```toml
+[package]
+name = "my-app"
+version = "0.1.0"
+arca = "0.2027.01"
+edition = "2026"
+
+[dependencies]
+# Remote installation (auto-fetched into ~/.arca/pkg/ + pinned in arca.lock):
+arca-web = { git = "https://github.com/ProjectArca/arca-web.git", tag = "main" }
+arca-crypto = { git = "https://github.com/ProjectArca/arca-crypto.git", tag = "0.2026.13" }
+
+# Or monorepo local path:
+# arca-web = { path = "../libs/arca-web" }
+```
+
+To refresh a locked Git commit intentionally, run `ARCA_LOCK_UPDATE=1 arca check src/main.arca`.
+
+---
+
+## Backend, Web & Data Libraries (7 Packages)
+
+### 1. `arca-web`
+Multi-core `SO_REUSEPORT` (`kqueue` macOS / `epoll` Linux) HTTP/1.1 & RFC 6455 WebSocket server, radix router, middleware, HTTP client proxy, SSE streaming, and embedded static assets (`--embed-dir`).
+- **Install (`arca.toml`):**
+  ```toml
+  [dependencies]
+  arca-web = { git = "https://github.com/ProjectArca/arca-web.git", tag = "main" }
+  ```
+- **Local Path:** `arca-web = { path = "../libs/arca-web" }` · **OS Prereqs:** None (pure POSIX sockets + C99).
+- **Exports & Key APIs:**
+  - `arca-web`: `App` (`.bind(port)`, `.get_fn(pat, fn)`, `.post_fn`, `.put_fn`, `.patch_fn`, `.delete_fn`, `.scope(prefix)`, `.serve()`, `.next()`, `.next_timeout(ms)`, `.dispatch_fn(ctx)`), `WebApp`
+  - `arca-web/context`: `Context` (`.param`, `.header`, `.body`, `.json_str`, `.reply_json`, `.reply_text`, `.reply_embedded`, `.use_cors`, `.use_auth`, `.use_rate_limit`, `.sse()`, `.upgrade_ws()`)
+  - `arca-web/middleware`: `cors()`, `Cors.with_origin(o)`, `logger()`, `bearer_auth(tok)`, `rate_limiter(max, win_ms)`
+  - `arca-web/json`: `JsonBuilder` (`.begin()`, `.str`, `.num`, `.flag`, `.build()`), `json_get`, `json_escape`, `url_decode`
+  - `arca-web/ws` & `arca-web/sse`: `WsConn`, `SseWriter`, `http_call`
+- **Verify:** `bash libs/arca-web/tests/run_web_e2e.sh`
+
+### 2. `arca-sqlite`
+Embedded SQLite 3.54.0 amalgamation (WAL mode enabled by default, thread-safe), connection pool, transactions, prepared statements, query builder, and schema migrations.
+- **Install (`arca.toml`):**
+  ```toml
+  [dependencies]
+  arca-sqlite = { git = "https://github.com/ProjectArca/arca-sqlite.git", tag = "main" }
+  ```
+- **OS Prereqs:** None (SQLite 3.54.0 C source bundled in `vendor/sqlite3.c`).
+- **Exports & Key APIs:**
+  - `arca-sqlite`: `Database` (`.open(path)`, `.exec(sql)`, `.prepare(sql)`, `.close()`), `Pool` (`.connect(path, size)`, `.acquire()`, `.release(db)`)
+  - `arca-sqlite/tx`: `Transaction` (`.begin(db)`, `.commit()`, `.rollback()`, `.auto_rollback()`)
+  - `arca-sqlite/stmt` & `row`: `Statement` (`.bind_str`, `.bind_i64`, `.bind_f64`, `.next_row`, `.row`, `.exec`, `.finalize`), `Row` (`.get_str`, `.get_i64`, `.get_f64`, `.is_null`)
+  - `arca-sqlite/query` & `migrator`: `QueryBuilder` (`.select`, `.insert`, `.update`, `.delete`, `.where_eq`, `.order_by`, `.limit`, `.query`, `.exec`, `.free`), `Migrator.new(db)` / `.apply(ver, name, sql)`
+- **Verify:** `bash libs/arca-sqlite/tests/run_sqlite_e2e.sh`
+
+### 3. `arca-pg`
+PostgreSQL client powered by dynamic `dlopen` on `libpq` (`.dylib`/`.so`), connection pool, parameterized `$1, $2` builder, DSN parser, and migrations.
+- **Install (`arca.toml`):**
+  ```toml
+  [dependencies]
+  arca-pg = { git = "https://github.com/ProjectArca/arca-pg.git", tag = "main" }
+  ```
+- **OS Prereqs:** `libpq` installed at runtime (macOS: `brew install libpq`; Debian/Ubuntu: `apt install libpq5`).
+- **Exports & Key APIs:**
+  - `arca-pg`: `PgDatabase`, `PgPool`
+  - `arca-pg/tx`, `result`, `query`, `migrator`, `dsn`: `PgTransaction`, `PgParams`, `PgResult`, `PgQueryBuilder`, `PgMigrator`, `parse_dsn(dsn)`
+- **Verify:** `bash libs/arca-pg/tests/run_pg_e2e.sh`
+
+### 4. `arca-redis`
+Pure-Arca streaming RESP2/RESP3 client built on `std/net` for Redis, Valkey, and ArcaKV.
+- **Install (`arca.toml`):**
+  ```toml
+  [dependencies]
+  arca-redis = { git = "https://github.com/ProjectArca/arca-redis.git", tag = "main" }
+  ```
+- **OS Prereqs:** None (pure Arca).
+- **Exports & Key APIs:** `Redis` (`.connect(host, port)`, `.ping()`, `.get(k)`, `.set(k, v)`, `.set_ex(k, v, ttl)`, `.incr(k)`, `.del(k)`, `.exists(k)`, `.publish(ch, msg)`, `.subscribe(ch)`, `.close()`), plus `arca-redis/resp` (`RespValue`, `read_resp`, `enc_cmd1..4`).
+- **Verify:** `bash libs/arca-redis/tests/run_redis_e2e.sh`
+
+### 5. `arca-validate`
+Pure-Arca declarative schema validator for JSON request payloads and configs with zero external C dependencies.
+- **Install (`arca.toml`):**
+  ```toml
+  [dependencies]
+  arca-validate = { git = "https://github.com/ProjectArca/arca-validate.git", tag = "main" }
+  ```
+- **OS Prereqs:** None (pure Arca).
+- **Exports & Key APIs:** `Schema` (`.object()`, `.field_str(name, min, max, req)`, `.field_i64(name, min, max)`, `.field_i64_opt`, `.field_bool`, `.field_email`, `.field_regex`, `.validate(json_str)`, `.free()`).
+- **Verify:** `bash libs/arca-validate/tests/run_validate_e2e.sh`
+
+### 6. `arca-crypto`
+OpenSSL 3.5.2 bindings for constant-time hashing, HMAC, AES-256-GCM AEAD, HS256 JWT verification, Ed25519, and NIST Post-Quantum Cryptography (ML-DSA-65, ML-KEM-768, Hybrid X25519+ML-KEM-768).
+- **Install (`arca.toml`):**
+  ```toml
+  [dependencies]
+  arca-crypto = { git = "https://github.com/ProjectArca/arca-crypto.git", tag = "0.2026.13" }
+  ```
+- **OS Prereqs:** OpenSSL 3 development headers & `libcrypto` (macOS Apple Silicon: `brew install openssl@3`; Linux: `apt install libssl-dev`).
+- **Exports & Key APIs:**
+  - `arca-crypto`: `sha256_hex`, `sha256_file_hex`, `hmac_sha256_hex`, `b64_encode`, `b64_decode`, `jwt_verify_hs256`, `constant_time_eq`, `uuid_v4`, `random_hex`, `Aes256Gcm`, traits `Signer`/`Aead`/`Kem`
+  - `arca-crypto/pqc`: `Ed25519.selftest`, `MlDsa65.selftest`, `HybridKem768.new().selftest()`
+  - `arca-crypto/random`: `Csprng.next_u64()`, `uuid_v4()`, `random_hex()`
+- **Verify:** `arca run showcases/tests/crypto_kat.arca`
+
+### 7. `arca-cli-kit`
+Subcommand and flag parser with automatic `--help`/`--version` generation and direct OS `argv` integration.
+- **Install (`arca.toml`):**
+  ```toml
+  [dependencies]
+  arca-cli-kit = { git = "https://github.com/ProjectArca/arca-cli-kit.git", tag = "main" }
+  ```
+- **OS Prereqs:** None.
+- **Exports & Key APIs:** `CliApp.new(name, ver, desc)`, `.command(sub, desc)` (`Command`), `.flag_str`, `.flag_i32`, `.flag_bool`, `.arg`, `.parse_os() -> bool ! string`, `.subcommand()`, `.get_str`, `.get_i64`, `.get_i32`, `.get_bool`, `.pos(i)`, `.free()`.
+
+---
+
+## Desktop & Native UI Libraries (2 Packages)
+
+### 8. `arca-desk`
+Cross-platform desktop application shell wrapping native WebViews (`WKWebView` macOS, `WebKitGTK` Linux, `WebView2` Windows) with hardened `JSON.parse` IPC bridges.
+- **Install (`arca.toml`):**
+  ```toml
+  [dependencies]
+  arca-desk = { git = "https://github.com/ProjectArca/arca-desk.git", tag = "main" }
+  ```
+- **OS Prereqs:** macOS: Xcode/CLT (`Cocoa`, `WebKit` frameworks); Linux: WebKitGTK (`libwebkit2gtk-4.1`); Windows: WebView2 Runtime.
+- **Exports & Key APIs:** `App.new(title, w, h)`, `.load_html(html)`, `.run()`, `.destroy()`, `WindowConfig`, `arca-desk/ipc` (`IpcBridge.register_handler`, `.dispatch`).
+- **Verify:** `bash showcases/tests/notes_ipc_test.sh`
+
+### 9. `arca-native`
+Zero-GC native rendering toolkit with O(1) reset `FrameArena`, ARM NEON SIMD vector math, `Canvas2D` bitmap rasterizer, `InputLoop` + `kqueue` file watcher, and Cocoa `NativeWindow`.
+- **Install (`arca.toml`):**
+  ```toml
+  [dependencies]
+  arca-native = { git = "https://github.com/ProjectArca/arca-native.git", tag = "main" }
+  ```
+- **OS Prereqs:** macOS: `Cocoa` & `CoreGraphics` frameworks; Linux: `-lm`; Windows: `user32`.
+- **Exports & Key APIs:**
+  - `arca-native`: `NativeWindow.open`, `VectorBuffer`, `simd_dot_ptr`, `simd_cosine_ptr`, `simd_parse_csv_ptr`
+  - `arca-native/arena`: `FrameArena` (`.new`, `.alloc_simd`, `.used_bytes`, `.peak_bytes`, `.reset`, `.destroy`)
+  - `arca-native/canvas`: `Canvas2D` (`.new`, `.clear`, `.scissor`, `.fill_rect`, `.draw_text`, `.pixel`, `.destroy`)
+  - `arca-native/input`: `InputLoop` (`.new`, `.push`, `.poll`, `.last_code`, `.last_x`, `.last_y`, `.watch`)
+- **Verify:** `bash showcases/tests/oris_vector_db_test.sh && bash showcases/tests/forge_ade_test.sh`
+
+---
+
+## IoT, Edge & Bare-Metal Libraries (6 Packages)
+
+### 10. `arca-mqtt`
+MQTT v3.1.1 & v5.0 client with TLS (`dlopen libssl`), LWT, offline queueing/auto-reconnect, QoS 0/1 (`PUBACK`), keepalive ping, and raw binary `ByteBuf` publishing for CBOR/protobuf payloads.
+- **Install (`arca.toml`):**
+  ```toml
+  [dependencies]
+  arca-mqtt = { git = "https://github.com/ProjectArca/arca-mqtt.git", tag = "main" }
+  ```
+- **OS Prereqs:** OpenSSL (`libssl` via `dlopen`) only if calling `connect_tls`.
+- **Exports & Key APIs:** `MqttClient` (`.connect`, `.connect_tls`, `.connect_with_lwt`, `.offline_with_lwt`, `.is_connected`, `.reconnect`, `.publish`, `.publish_bytes`, `.subscribe`, `.poll`, `.ping`, `.maybe_keepalive`, `.close`), `MqttMessage`.
+- **Verify:** `bash libs/arca-mqtt/tests/run_mqtt_e2e.sh`
+
+### 11. `arca-modbus`
+Industrial PLC Modbus TCP (MBAP) and Modbus RTU (CRC-16 over RS-485) client. Automatically pulls transitive dependency `arca-serial`.
+- **Install (`arca.toml`):**
+  ```toml
+  [dependencies]
+  arca-modbus = { git = "https://github.com/ProjectArca/arca-modbus.git", tag = "main" }
+  ```
+- **OS Prereqs:** Same OS serial stack as `arca-serial` for RTU; pure TCP sockets for Modbus TCP.
+- **Exports & Key APIs:** `ModbusTcp` (`.connect`, `.read_holding`, `.read_holding_u16`, `.read_input_u16`, `.write_coil`, `.write_register`, `.close`), `ModbusRtu` (`.new(port, timeout_ms)`, `.read_holding_u16`, `.close`), plus `arca-modbus/pdu` helpers.
+- **Verify:** `bash libs/arca-modbus/tests/run_modbus_e2e.sh`
+
+### 12. `arca-serial`
+Cross-platform UART & RS-485 serial port driver (`termios` on macOS/Linux, Win32 `DCB`/`COMMTIMEOUTS` on Windows).
+- **Install (`arca.toml`):**
+  ```toml
+  [dependencies]
+  arca-serial = { git = "https://github.com/ProjectArca/arca-serial.git", tag = "main" }
+  ```
+- **OS Prereqs:** None beyond OS serial APIs (`/dev/tty*` or `COMx`).
+- **Exports & Key APIs:** `SerialPort` (`.open(path, baud)`, `.open_config`, `.write_bytes(buf)`, `.write_str(s)`, `.read_bytes(max, timeout_ms)`, `.flush()`, `.close()`).
+- **Verify:** `bash libs/arca-serial/tests/run_serial_e2e.sh`
+
+### 13. `arca-hw`
+Linux Edge GPIO (`<linux/gpio.h>` v2 character device), I2C (`<linux/i2c-dev.h>`), and SPI (`<linux/spi/spidev.h>`) `ioctl` driver (non-Linux targets compile cleanly and fail explicitly with OS capability error).
+- **Install (`arca.toml`):**
+  ```toml
+  [dependencies]
+  arca-hw = { git = "https://github.com/ProjectArca/arca-hw.git", tag = "main" }
+  ```
+- **OS Prereqs:** Linux kernel headers (`x86_64`/`aarch64`) for live `/dev/gpiochip*`, `/dev/i2c-*`, `/dev/spidev*`.
+- **Exports & Key APIs:** `GpioPin` (`.open`, `.write`, `.read`, `.close`), `I2cBus` (`.open`, `.write_bytes`, `.read_bytes`, `.write_read`, `.close`), `SpiBus` (`.open`, `.transfer`, `.close`).
+- **Verify:** `bash libs/arca-hw/tests/run_hw_e2e.sh`
+
+### 14. `arca-cbor`
+RFC 8949 Compact Binary Object Representation encoder and cursor decoder, interoperable with `ByteBuf` (`std/bytes`) and `arca-mqtt.publish_bytes`.
+- **Install (`arca.toml`):**
+  ```toml
+  [dependencies]
+  arca-cbor = { git = "https://github.com/ProjectArca/arca-cbor.git", tag = "main" }
+  ```
+- **OS Prereqs:** None.
+- **Exports & Key APIs:** `CborDoc` (`.new`, `.from_hex`, `.from_bytes`, `.write_int`, `.write_f64`, `.write_bool`, `.write_null`, `.write_text`, `.write_bytes`, `.write_array`, `.write_map`, `.to_hex`, `.to_bytes`, `.rewind`, `.peek_major`, `.read_int`, `.read_f64`, `.read_bool`, `.read_text`, `.read_bytes`, `.read_array_len`, `.read_map_len`, `.free`).
+- **Verify:** `bash libs/arca-cbor/tests/run_cbor_e2e.sh`
+
+### 15. `arca-hal` (`--no-std` Bare-Metal MCU)
+Pure Arca embedded hardware abstraction traits and zero-float integer sensor drivers (`SHT31`, `BME280`) designed for `--no-std` firmware targets (ARM Cortex-M0+ RP2040, RISC-V 32 ESP32-C3) with static interface monomorphization and **0 `malloc` / 0 `libc`**.
+- **Install (`arca.toml`):**
+  ```toml
+  [dependencies]
+  arca-hal = { git = "https://github.com/ProjectArca/arca-hal.git", tag = "main" }
+  ```
+- **Build for MCU:**
+  ```sh
+  arca build --no-std --emit-c src/main.arca
+  zig cc -ffreestanding -O2 -target thumb-freestanding-eabi -mcpu=cortex_m0plus -c build/output.c
+  # or RISC-V 32 (ESP32-C3):
+  zig cc -ffreestanding -O2 -target riscv32-freestanding-none -c build/output.c
+  ```
+- **Exports & Key APIs:**
+  - `arca-hal`: interfaces `DigitalOutput`, `DigitalInput`, `I2c`, `Spi`, `Uart`, `Delay`
+  - `arca-hal/sensors`: `Sht31Reading`, `sht31_cmd_measure_high`, `sht31_decode`, `bme280_reg_chip_id`, `bme280_verify_chip_id`, `bme280_decode_adc20`
+- **Verify:** `bash libs/arca-hal/tests/run_hal_e2e.sh`
