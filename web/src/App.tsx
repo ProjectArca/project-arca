@@ -1,13 +1,46 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ArcaCodeSlab } from './components/ArcaCodeSlab'
 import { BenchmarkBench } from './components/BenchmarkBench'
 import { EcosystemSection } from './components/EcosystemSection'
+import { HeaderBar } from './components/HeaderBar'
 import { SyntaxReference } from './components/SyntaxReference'
+import { WikiView } from './components/WikiView'
+
+function parseWikiHash(): string | null {
+  const h = window.location.hash
+  if (h.startsWith('#/wiki/')) return h.slice('#/wiki/'.length) || 'getting-started/overview'
+  if (h.startsWith('#wiki/')) return h.slice('#wiki/'.length) || 'getting-started/overview'
+  if (h === '#/wiki' || h === '#wiki') return 'getting-started/overview'
+  return null
+}
 
 export function App() {
   const [cliMode, setCliMode] = useState<'install' | 'release' | 'cranelift'>('install')
   const [copiedCli, setCopiedCli] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [wikiSlug, setWikiSlug] = useState<string | null>(() => parseWikiHash())
+
+  useEffect(() => {
+    const onHash = () => setWikiSlug(parseWikiHash())
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
+
+  const openWiki = (slug: string) => {
+    setWikiSlug(slug)
+    window.location.hash = `#/wiki/${slug}`
+    setMobileMenuOpen(false)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  const openLandingSection = (sectionId: string) => {
+    setWikiSlug(null)
+    window.location.hash = `#${sectionId}`
+    setMobileMenuOpen(false)
+    window.setTimeout(() => {
+      document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' })
+    }, 30)
+  }
 
   const cliCommand =
     cliMode === 'install'
@@ -28,85 +61,23 @@ export function App() {
 
   return (
     <div className="page-shell">
-      <header className="site-header">
-        <div className="container header-inner">
-          <a href="#top" className="brand-mark" aria-label="Arca home">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <rect x="2" y="2" width="20" height="20" stroke="currentColor" strokeWidth="1.75" />
-              <path d="M7 17L12 6L17 17" stroke="currentColor" strokeWidth="1.75" />
-              <path d="M9.2 13.2H14.8" stroke="#C83E2B" strokeWidth="1.75" />
-            </svg>
-            <span>Arca</span>
-            <small>v0.2027.01</small>
-          </a>
+      <HeaderBar
+        wikiSlug={wikiSlug}
+        mobileMenuOpen={mobileMenuOpen}
+        setMobileMenuOpen={setMobileMenuOpen}
+        onOpenWiki={openWiki}
+        onOpenLanding={openLandingSection}
+      />
 
-          <nav className="header-nav" aria-label="Primary navigation">
-            <a href="#highlighter">Highlighter</a>
-            <a href="#benchmarks">Benchmarks</a>
-            <a href="#syntax">Syntax</a>
-            <a href="#ecosystem">Libraries (34)</a>
-            <a
-              href="https://github.com/ProjectArca/project-arca/blob/main/docs/releases/v0.2027.01.md"
-              target="_blank"
-              rel="noreferrer"
-            >
-              Release Notes
-            </a>
-          </nav>
-
-          <div className="header-end">
-            <a href="#quickstart" className="header-cta">
-              Install CLI
-            </a>
-            <button
-              type="button"
-              className="header-menu-btn"
-              aria-expanded={mobileMenuOpen}
-              aria-controls="mobile-nav-panel"
-              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-              onClick={() => setMobileMenuOpen((v) => !v)}
-            >
-              <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-                {mobileMenuOpen ? (
-                  <>
-                    <path d="M4 4L14 14" stroke="currentColor" strokeWidth="1.75" />
-                    <path d="M14 4L4 14" stroke="currentColor" strokeWidth="1.75" />
-                  </>
-                ) : (
-                  <>
-                    <path d="M2.5 5H15.5" stroke="currentColor" strokeWidth="1.75" />
-                    <path d="M2.5 9H15.5" stroke="currentColor" strokeWidth="1.75" />
-                    <path d="M2.5 13H15.5" stroke="currentColor" strokeWidth="1.75" />
-                  </>
-                )}
-              </svg>
-            </button>
-          </div>
-        </div>
-
-        {mobileMenuOpen && (
-          <nav id="mobile-nav-panel" className="mobile-nav-panel" aria-label="Mobile navigation">
-            <div className="container mobile-nav-links">
-              <a href="#highlighter" onClick={() => setMobileMenuOpen(false)}>
-                Highlighter
-              </a>
-              <a href="#benchmarks" onClick={() => setMobileMenuOpen(false)}>
-                Benchmarks
-              </a>
-              <a href="#syntax" onClick={() => setMobileMenuOpen(false)}>
-                Syntax
-              </a>
-              <a href="#ecosystem" onClick={() => setMobileMenuOpen(false)}>
-                Ecosystem
-              </a>
-              <a href="#quickstart" onClick={() => setMobileMenuOpen(false)}>
-                Pipeline &amp; CLI
-              </a>
-            </div>
-          </nav>
-        )}
-      </header>
-
+      {wikiSlug ? (
+        <main id="wiki">
+          <WikiView
+            activeSlug={wikiSlug}
+            onSelectSlug={(slug) => openWiki(slug)}
+            onBackHome={() => openLandingSection('top')}
+          />
+        </main>
+      ) : (
       <main id="top">
         <section className="hero-band">
           <div className="container hero-grid">
@@ -157,11 +128,18 @@ export function App() {
               </div>
 
               <div className="hero-actions">
-                <a href="#benchmarks" className="btn-solid">
-                  Explore Benchmarks
+                <a
+                  href="#/wiki/getting-started/overview"
+                  className="btn-solid"
+                  onClick={(e) => {
+                    e.preventDefault()
+                    openWiki('getting-started/overview')
+                  }}
+                >
+                  Explore Docs &amp; Library Wiki
                 </a>
-                <a href="#highlighter" className="btn-outline">
-                  Try Live Highlighter
+                <a href="#benchmarks" className="btn-outline">
+                  Benchmarks
                 </a>
               </div>
 
@@ -194,7 +172,7 @@ export function App() {
         <div className="container">
           <BenchmarkBench />
           <SyntaxReference />
-          <EcosystemSection />
+          <EcosystemSection onOpenWiki={openWiki} />
 
           <section className="quickstart-section" id="quickstart">
             <div className="quickstart-grid">
@@ -259,6 +237,7 @@ export function App() {
           </section>
         </div>
       </main>
+      )}
 
       <footer className="site-footer">
         <div className="container footer-inner">

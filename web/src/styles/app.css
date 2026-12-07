@@ -77,9 +77,15 @@
   color: #ffffff;
   background: var(--ink-carbon);
   padding: 0.48rem 0.95rem;
+  border: 0;
   border-radius: var(--radius-sharp);
+  cursor: pointer;
   transition: background-color 120ms ease;
   white-space: nowrap;
+}
+
+.header-nav a.is-active {
+  color: var(--accent-vermilion);
 }
 
 .header-cta:hover {
