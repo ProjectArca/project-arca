@@ -84,6 +84,9 @@ jobs:
     needs: build-matrix
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout release notes
+        uses: actions/checkout@v4
+
       - name: Download release tarballs
         uses: actions/download-artifact@v4
         with:
@@ -97,11 +100,23 @@ jobs:
           sha256sum arca-*.tar.gz | sort -k2 > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
+      - name: Resolve release notes
+        id: notes
+        shell: bash
+        run: |
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          NOTES_FILE="docs/releases/${TAG}.md"
+          if [ ! -f "$NOTES_FILE" ]; then
+            NOTES_FILE="docs/releases/v0.2027.01.md"
+          fi
+          echo "path=$NOTES_FILE" >> "$GITHUB_OUTPUT"
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.inputs.tag || github.ref_name }}
           name: "Arca ${{ github.event.inputs.tag || github.ref_name }}"
+          body_path: ${{ steps.notes.outputs.path }}
           files: |
             release-assets/arca-*.tar.gz
             release-assets/SHA256SUMS.txt

@@ -1,4 +1,4 @@
-# Arca Documentation Hub (`v0.2026.13`)
+# Arca Documentation Hub (`v0.2027.01`)
 
 Pusat dokumentasi resmi **ProjectArca** — bahasa pemrograman *systems-to-web* tanpa Garbage Collector dengan Zero-Cost C FFI, kompilasi C/Cranelift/WASM/freestanding, serta modularitas ketat `<= 400` baris per file.
 
@@ -18,6 +18,7 @@ docs/
 | Dokumen | Deskripsi |
 | :--- | :--- |
 | [site/index.html](./site/index.html) | Landing page statis ProjectArca (Quick Start, one-line `install.sh`, benchmark jujur, & showcases). |
+| [releases/v0.2027.01.md](./releases/v0.2027.01.md) | Release Notes resmi **Arca v0.2027.01** (Public Release Readiness). |
 | [llms.txt](./llms.txt) | Referensi padat 1-halaman untuk AI Agent & manusia: sintaks kanonik, stdlib, `libs/*`, anti-hallucination checklist. |
 | [guides/README.md](./guides/README.md) | Indeks panduan pengembang Arca. |
 | [guides/language-guide.md](./guides/language-guide.md) | Panduan lengkap bahasa: tipe data, `let mut`, `struct`/`extend`, `enum`/`match`, `T ! E`, `interface`, concurrency & FFI. |
